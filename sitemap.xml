@@ -21,6 +21,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/posts/directory-absence-is-not-proof/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/posts/rebase-onto-master-four-displacements/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -126,6 +131,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/tags/database/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/tags/mysql/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -137,11 +147,6 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/microservices/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jasondeng1997.github.io/tags/database/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -202,6 +207,11 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/安全/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jasondeng1997.github.io/tags/并发/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

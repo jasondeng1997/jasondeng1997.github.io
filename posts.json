@@ -1,5 +1,17 @@
 [
   {
+    "title": "「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断",
+    "url": "/posts/directory-absence-is-not-proof/",
+    "date": "2026-11-12",
+    "tags": [
+      "数据库",
+      "并发",
+      "工程实践",
+      "复盘"
+    ],
+    "summary": "代码发布缓存用一个 64 槽的 publication journal 记住每条提交的清理句柄。reviewer 用真实 SeekDB 复现出两个 P1：reader 钉住的行被 recover 删掉、窗口把正在发布的提交当成 stale 回收。回头看，两轮打回指向同一个病——拿\"目录缺失\"当\"行已回收\"的证据。修完之后实测：同一组回归，旧代码 6 挂 9 过，新代码 15 过。"
+  },
+  {
     "title": "冲突清完了，地基还在动：把 1.4 万行搬回上游 master",
     "url": "/posts/rebase-onto-master-four-displacements/",
     "date": "2026-10-27",

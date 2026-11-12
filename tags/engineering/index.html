@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>#工程实践 标签下的文章 — JasonDeng 的技术随笔</title>
-<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 8 篇。">
+<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 9 篇。">
 <meta name="author" content="JasonDeng">
 <meta name="keywords" content="JasonDeng,技术博客,后端,Go,Java,分布式,中间件,微服务,RocketMQ,Apache Dubbo,Dubbo Committer">
 <meta name="theme-color" content="#ffffff">
@@ -71,13 +71,23 @@
       <a href="/">首页</a><span>/</span><a href="/tags/">标签</a><span>/</span><span>#工程实践</span>
     </nav>
     <h1>#工程实践</h1>
-    <p>共 8 篇相关文章。</p>
+    <p>共 9 篇相关文章。</p>
   </div>
 </section>
 
 <section class="section">
   <div class="wrap">
     <div class="post-list">
+<a class="post-card" href="/posts/directory-absence-is-not-proof/">
+  <div class="post-card__meta">
+    <span>2026-11-12</span>
+    <span class="dot"></span>
+    <span>5 分钟阅读</span>
+<span class="dot"></span><span>1761 字</span>  </div>
+  <h3>「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断</h3>
+<p>代码发布缓存用一个 64 槽的 publication journal 记住每条提交的清理句柄。reviewer 用真实 SeekDB 复现出两个 P1：reader 钉住的行被 recover 删掉、窗口把正在发布的提交当成 stale 回收。回头看，两轮打回指向同一个病——拿&#34;目录缺失&#34;当&#34;行已回收&#34;的证据。修完之后实测：同一组回归，旧代码 6 挂 9 过，新代码 15 过。</p>  <div class="post-card__tags">
+<span class="tag">#数据库</span><span class="tag">#并发</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
+</a>
 <a class="post-card" href="/posts/rebase-onto-master-four-displacements/">
   <div class="post-card__meta">
     <span>2026-10-27</span>
@@ -171,15 +181,15 @@
     </div>
     <div class="tag-cloud">
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/复盘/">#复盘<span class="count">4</span></a>
+    <a class="tag" href="/tags/复盘/">#复盘<span class="count">5</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
     <a class="tag" href="/tags/distributed-transaction/">#分布式事务<span class="count">3</span></a>
+    <a class="tag" href="/tags/database/">#数据库<span class="count">3</span></a>
     <a class="tag" href="/tags/mysql/">#MySQL<span class="count">2</span></a>
     <a class="tag" href="/tags/分布式/">#分布式<span class="count">2</span></a>
     <a class="tag" href="/tags/microservices/">#微服务<span class="count">2</span></a>
-    <a class="tag" href="/tags/database/">#数据库<span class="count">2</span></a>
     <a class="tag" href="/tags/评测/">#评测<span class="count">2</span></a>
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
@@ -220,7 +230,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 14 篇文章 · 构建于 2026-10-27 12:55</span>
+      <span>共 15 篇文章 · 构建于 2026-11-12 06:24</span>
     </div>
   </div>
 </footer>

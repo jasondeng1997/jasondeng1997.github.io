@@ -67,7 +67,7 @@
 <main id="main">
 <section class="hero">
   <div class="wrap">
-    <span class="hero__eyebrow">最近更新 2026-10-27</span>
+    <span class="hero__eyebrow">最近更新 2026-11-12</span>
     <h1>写点<span class="grad">真正跑过</span>的技术笔记</h1>
     <p class="lead">Apache Dubbo Committer，北大光华。</p>
     <div class="hero__actions">
@@ -85,9 +85,9 @@
       </a>
     </div>
     <div class="hero__stats">
-      <div><div class="stat__num">14</div><div class="stat__label">篇文章</div></div>
-      <div><div class="stat__num">31</div><div class="stat__label">个标签</div></div>
-      <div><div class="stat__num">26,454</div><div class="stat__label">字累计</div></div>
+      <div><div class="stat__num">15</div><div class="stat__label">篇文章</div></div>
+      <div><div class="stat__num">32</div><div class="stat__label">个标签</div></div>
+      <div><div class="stat__num">28,215</div><div class="stat__label">字累计</div></div>
       <div><div class="stat__num">5</div><div class="stat__label">年跨度</div></div>
     </div>
   </div>
@@ -97,9 +97,19 @@
   <div class="wrap">
     <div class="section__head">
       <h2>最新文章</h2>
-      <a class="more" href="/archive/">全部 14 篇 →</a>
+      <a class="more" href="/archive/">全部 15 篇 →</a>
     </div>
     <div class="post-list">
+<a class="post-card" href="/posts/directory-absence-is-not-proof/">
+  <div class="post-card__meta">
+    <span>2026-11-12</span>
+    <span class="dot"></span>
+    <span>5 分钟阅读</span>
+<span class="dot"></span><span>1761 字</span>  </div>
+  <h3>「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断</h3>
+<p>代码发布缓存用一个 64 槽的 publication journal 记住每条提交的清理句柄。reviewer 用真实 SeekDB 复现出两个 P1：reader 钉住的行被 recover 删掉、窗口把正在发布的提交当成 stale 回收。回头看，两轮打回指向同一个病——拿&#34;目录缺失&#34;当&#34;行已回收&#34;的证据。修完之后实测：同一组回归，旧代码 6 挂 9 过，新代码 15 过。</p>  <div class="post-card__tags">
+<span class="tag">#数据库</span><span class="tag">#并发</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
+</a>
 <a class="post-card" href="/posts/rebase-onto-master-four-displacements/">
   <div class="post-card__meta">
     <span>2026-10-27</span>
@@ -170,16 +180,6 @@
 <p>load-balance.type 配成 ConsistentHashLoadBalance 或 LeastActiveLoadBalance，行为却和随机一样，没有报错也没有日志。补上分发表里缺的两个 case 只是开始——策略一旦真的可达，三个一直睡着的缺陷会被同时激活。</p>  <div class="post-card__tags">
 <span class="tag">#Go</span><span class="tag">#分布式事务</span><span class="tag">#Seata</span><span class="tag">#负载均衡</span>  </div>
 </a>
-<a class="post-card" href="/posts/prepared-context-envelope-boundary/">
-  <div class="post-card__meta">
-    <span>2026-10-02</span>
-    <span class="dot"></span>
-    <span>5 分钟阅读</span>
-<span class="dot"></span><span>1858 字</span>  </div>
-  <h3>一行 END 标记能由记忆自己写出来：一次 Unicode 行边界引发的信任边界逃逸</h3>
-<p>Agent 把不可信历史用 BEGIN/END 标记包起来，下游按&#34;第一行裸 END&#34;判断边界在哪结束。一条记忆就能用自己的内容伪造出这一行——因为 JSON 序列化不转义 U+2028，而 splitlines 认它。第一版修法被 reviewer 打回两次之后，我换了个坐标系。</p>  <div class="post-card__tags">
-<span class="tag">#Agent</span><span class="tag">#安全</span><span class="tag">#Unicode</span><span class="tag">#后端</span>  </div>
-</a>
 </div>
 
   </div>
@@ -192,17 +192,17 @@
       <a class="more" href="/tags/">全部标签 →</a>
     </div>
     <div class="tag-cloud">
-    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">8</span></a>
+    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">9</span></a>
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/复盘/">#复盘<span class="count">4</span></a>
+    <a class="tag" href="/tags/复盘/">#复盘<span class="count">5</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
     <a class="tag" href="/tags/distributed-transaction/">#分布式事务<span class="count">3</span></a>
+    <a class="tag" href="/tags/database/">#数据库<span class="count">3</span></a>
     <a class="tag" href="/tags/mysql/">#MySQL<span class="count">2</span></a>
     <a class="tag" href="/tags/分布式/">#分布式<span class="count">2</span></a>
     <a class="tag" href="/tags/microservices/">#微服务<span class="count">2</span></a>
-    <a class="tag" href="/tags/database/">#数据库<span class="count">2</span></a>
     <a class="tag" href="/tags/评测/">#评测<span class="count">2</span></a>
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
@@ -215,7 +215,7 @@
     <a class="tag" href="/tags/distributed-system/">#分布式系统<span class="count">1</span></a>
     <a class="tag" href="/tags/teamwork/">#团队协作<span class="count">1</span></a>
     <a class="tag" href="/tags/安全/">#安全<span class="count">1</span></a>
-    <a class="tag" href="/tags/concurrency/">#并发编程<span class="count">1</span></a>
+    <a class="tag" href="/tags/并发/">#并发<span class="count">1</span></a>
 </div>
 
   </div>
@@ -259,7 +259,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 14 篇文章 · 构建于 2026-10-27 12:55</span>
+      <span>共 15 篇文章 · 构建于 2026-11-12 06:24</span>
     </div>
   </div>
 </footer>
