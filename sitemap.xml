@@ -31,6 +31,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/posts/connect-powercontext-to-lody-hands-on/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -126,12 +131,12 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jasondeng1997.github.io/tags/backend/</loc>
+    <loc>https://jasondeng1997.github.io/tags/powercontext/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jasondeng1997.github.io/tags/powercontext/</loc>
+    <loc>https://jasondeng1997.github.io/tags/backend/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -197,6 +202,16 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/llm/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jasondeng1997.github.io/tags/lody/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jasondeng1997.github.io/tags/mcp/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -302,6 +317,11 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/负载均衡/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jasondeng1997.github.io/tags/踩坑/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

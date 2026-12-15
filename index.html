@@ -85,9 +85,9 @@
       </a>
     </div>
     <div class="hero__stats">
-      <div><div class="stat__num">19</div><div class="stat__label">篇文章</div></div>
-      <div><div class="stat__num">39</div><div class="stat__label">个标签</div></div>
-      <div><div class="stat__num">33,403</div><div class="stat__label">字累计</div></div>
+      <div><div class="stat__num">20</div><div class="stat__label">篇文章</div></div>
+      <div><div class="stat__num">42</div><div class="stat__label">个标签</div></div>
+      <div><div class="stat__num">34,901</div><div class="stat__label">字累计</div></div>
       <div><div class="stat__num">5</div><div class="stat__label">年跨度</div></div>
     </div>
   </div>
@@ -97,7 +97,7 @@
   <div class="wrap">
     <div class="section__head">
       <h2>最新文章</h2>
-      <a class="more" href="/archive/">全部 19 篇 →</a>
+      <a class="more" href="/archive/">全部 20 篇 →</a>
     </div>
     <div class="post-list">
 <a class="post-card" href="/posts/prepared-context-degradation-reason/">
@@ -119,6 +119,16 @@
   <h3>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</h3>
 <p>LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。</p>  <div class="post-card__tags">
 <span class="tag">#PowerContext</span><span class="tag">#评测</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
+</a>
+<a class="post-card" href="/posts/connect-powercontext-to-lody-hands-on/">
+  <div class="post-card__meta">
+    <span>2026-12-15</span>
+    <span class="dot"></span>
+    <span>4 分钟阅读</span>
+<span class="dot"></span><span>1498 字</span>  </div>
+  <h3>把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑</h3>
+<p>官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。</p>  <div class="post-card__tags">
+<span class="tag">#PowerContext</span><span class="tag">#Lody</span><span class="tag">#MCP</span><span class="tag">#工程实践</span><span class="tag">#踩坑</span>  </div>
 </a>
 <a class="post-card" href="/posts/chinese-function-words-query-admission/">
   <div class="post-card__meta">
@@ -170,16 +180,6 @@
 <p>#1446 的 Work Ledger 把分布式正确性全部押在数据库上：唯一 key 去重、lane 严格串行、单调 fence、库时间判过期。协议很干净，但 review 里两个 P1 洞都穿过它自己声明的不变量——一个在「读快照」和「写占位」的缝里，一个在一个 handler 的提前提交里。</p>  <div class="post-card__tags">
 <span class="tag">#分布式</span><span class="tag">#任务队列</span><span class="tag">#OceanBase</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
 </a>
-<a class="post-card" href="/posts/seata-at-undolog-for-cross-resource-commit/">
-  <div class="post-card__meta">
-    <span>2026-10-20</span>
-    <span class="dot"></span>
-    <span>4 分钟阅读</span>
-<span class="dot"></span><span>1664 字</span>  </div>
-  <h3>1.2 万行的分布式 PR 关掉之后：Seata AT 里只有 undo log 值得搬</h3>
-<p>一个 141 文件、+12774 行的分布式 PR 被关掉，用户让我借鉴 Seata 重做。我先花时间证明照搬会变成死代码——fencing 与「至多一次提交」master 已经有了。真正缺的只有 undo log，因为代码索引的一次写入要落两个资源管理器，而 rename 加不进 COMMIT。</p>  <div class="post-card__tags">
-<span class="tag">#分布式事务</span><span class="tag">#Seata</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
-</a>
 </div>
 
   </div>
@@ -192,10 +192,10 @@
       <a class="more" href="/tags/">全部标签 →</a>
     </div>
     <div class="tag-cloud">
-    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">13</span></a>
+    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">14</span></a>
     <a class="tag" href="/tags/复盘/">#复盘<span class="count">6</span></a>
+    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">5</span></a>
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">4</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
@@ -209,13 +209,13 @@
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
     <a class="tag" href="/tags/llm/">#LLM<span class="count">1</span></a>
+    <a class="tag" href="/tags/lody/">#Lody<span class="count">1</span></a>
+    <a class="tag" href="/tags/mcp/">#MCP<span class="count">1</span></a>
     <a class="tag" href="/tags/oceanbase/">#OceanBase<span class="count">1</span></a>
     <a class="tag" href="/tags/rpc/">#RPC<span class="count">1</span></a>
     <a class="tag" href="/tags/rocketmq/">#RocketMQ<span class="count">1</span></a>
     <a class="tag" href="/tags/token/">#Token 优化<span class="count">1</span></a>
     <a class="tag" href="/tags/unicode/">#Unicode<span class="count">1</span></a>
-    <a class="tag" href="/tags/dubbo-go/">#dubbo-go<span class="count">1</span></a>
-    <a class="tag" href="/tags/中文分词/">#中文分词<span class="count">1</span></a>
 </div>
 
   </div>
@@ -259,7 +259,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 19 篇文章 · 构建于 2026-12-15 07:07</span>
+      <span>共 20 篇文章 · 构建于 2026-12-15 07:16</span>
     </div>
   </div>
 </footer>

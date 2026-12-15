@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑 — JasonDeng 的技术随笔</title>
+<meta name="description" content="官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。">
+<meta name="author" content="JasonDeng">
+<meta name="keywords" content="PowerContext,Lody,MCP,工程实践,踩坑">
+<meta name="theme-color" content="#ffffff">
+<meta name="generator" content="custom-static-generator">
+<link rel="canonical" href="https://jasondeng1997.github.io/posts/connect-powercontext-to-lody-hands-on/">
+
+<link rel="icon" href="/assets/static/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="JasonDeng 的技术随笔" href="/feed.xml">
+<link rel="stylesheet" href="/assets/static/style.css">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JasonDeng 的技术随笔">
+<meta property="og:title" content="把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑">
+<meta property="og:description" content="官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。">
+<meta property="og:url" content="https://jasondeng1997.github.io/posts/connect-powercontext-to-lody-hands-on/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "\u628a PowerContext \u63a5\u8fdb Lody\uff1aMCP \u8def\u7ebf\u7684\u4e00\u6b21\u5b8c\u6574\u5b9e\u64cd\uff0c\u548c\u516d\u4e2a\u771f\u673a\u5751",
+  "description": "\u5b98\u65b9\u6587\u7ae0\u91cc Lody \u4ece v0.121.0 \u8d77\u628a PowerContext \u5f53\u8bb0\u5fc6\u63d0\u4f9b\u65b9\u63a5\u5165\uff0c\u9760\u7684\u662f PowerContext 1.6.2+ \u7684 doctor/setup \u4e09\u6761 CLI \u547d\u4ee4\u3002\u8fd9\u7bc7\u8bb0\u5f55\u53e6\u4e00\u6761\u540c\u6837\u843d\u5730\u7684\u8def\u7ebf\u2014\u2014\u628a\u672c\u5730 PowerContext Server \u7684 MCP \u7aef\u70b9\u6302\u8fdb Lody workspace\uff0c\u4ece\u96f6\u88c5\u5230\u4e00\u6b21\u771f\u5b9e\u7684\u5de5\u5177\u8c03\u7528\uff0c\u9644\u8017\u65f6\u3001\u5b9e\u6d4b\u8f93\u51fa\u548c\u516d\u4e2a\u53ea\u4f1a\u5728\u771f\u673a\u4e0a\u51fa\u73b0\u7684\u5751\u3002",
+  "datePublished": "2026-12-15",
+  "dateModified": "2026-12-15",
+  "url": "https://jasondeng1997.github.io/posts/connect-powercontext-to-lody-hands-on/",
+  "author": { "@type": "Person", "name": "JasonDeng", "url": "https://github.com/jasondeng1997" },
+  "publisher": { "@type": "Organization", "name": "JasonDeng \u7684\u6280\u672f\u968f\u7b14" },
+  "keywords": "PowerContext,Lody,MCP,\u5de5\u7a0b\u5b9e\u8df5,\u8e29\u5751",
+  "articleSection": "PowerContext"
+}
+</script>
+</head>
+<body>
+<a class="sr-only" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark">JD</span>
+      <span class="brand__text">
+        JasonDeng
+        <small>技术随笔</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/archive/">归档</a>
+        <a href="/tags/">标签</a>
+        <a href="/about/">关于</a>
+        <a href="/admin/">写文章</a>
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" type="button" data-open-search aria-label="搜索文章（快捷键 /）" title="搜索（/）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深浅色主题" title="切换主题"></button>
+      <button class="icon-btn nav-toggle" type="button" id="nav-toggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="progress" id="progress-bar"></div>
+
+<header class="article-head">
+  <div class="wrap">
+    <div class="article-head__inner">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>/</span>
+        <a href="/archive/">归档</a><span>/</span>
+        <span>2026-12-15</span>
+      </nav>
+      <h1>把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑</h1>
+<p class="lead" style="color:var(--text-soft);font-size:16.5px;margin:0 0 18px">官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。</p>      <div class="article-head__meta">
+        <span>2026-12-15</span>
+        <span class="dot"></span>
+        <span>4 分钟阅读</span>
+<span class="dot"></span><span>约 1498 字</span>      </div>
+      <div class="article-head__tags">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/lody/">#Lody</a><a class="tag" href="/tags/mcp/">#MCP</a><a class="tag" href="/tags/engineering/">#工程实践</a><a class="tag" href="/tags/踩坑/">#踩坑</a>      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout-post">
+    <article class="prose" id="article-body">
+      <p>官方那篇《Switch agents in Lody without restating your project conventions》讲的是 Lody 的 Memory provider 路线：Lody 调 <code>powercontext doctor</code>、<code>setup &lt;host&gt;</code>、<code>setup &lt;host&gt; --remove</code> 三条命令，把 Claude Code、Codex、Pi 等 agent 的插件装进各自全局配置，让不同 agent 共享同一个 PowerContext Server 里的项目约定。读完会想自己跑一遍，但真到机器上，第一关往往不是“记忆有没有共享”，而是“服务到底起没起来、MCP 到底连没连上”。</p>
+<p>这篇记录另一条同样能工作的接入方式：<strong>不经过 Memory 设置页，而是把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace</strong>。全程在一台 Apple Silicon Mac、单连接下载只有几十 KB/s 的网络下完成，所有耗时和输出都是这次实操里量到的。</p>
+<h2 id="_1">一、先对齐版本：两条路线的入口不是一回事</h2>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>本次版本</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lody CLI</td>
+<td>0.121.0</td>
+<td>daemon 常驻，机器通过 <code>lody login</code> 设备授权绑定到 workspace</td>
+</tr>
+<tr>
+<td>PowerContext</td>
+<td>1.3.0</td>
+<td><code>uv tool</code> 安装，本地 HTTP Server = <code>http://127.0.0.1:8000</code></td>
+</tr>
+<tr>
+<td>MCP 端点</td>
+<td><code>http://127.0.0.1:8000/mcp/</code></td>
+<td>注意末尾斜杠；<code>/mcp</code> 会先 307</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>内置 Claude Code（<code>claude-code-2.1.341</code>）</td>
+<td>由 Lody 托管运行时提供</td>
+</tr>
+</tbody>
+</table>
+<p>这里要先把边界说清楚：<strong>官方文章的 Memory provider 路线要求 PowerContext 1.6.2+</strong>，因为 Lody 是通过 <code>doctor --json</code> 和 <code>setup</code> 判断连接状态、注册插件的；本次装的 1.3.0 没有这些子命令。所以这篇走的是 <strong>MCP 路线</strong>——PowerContext Server 自带 MCP 端点，把每个 agent 会话需要的记忆工具直接暴露给 agent。两条路的差别在最后一节说。</p>
+<h2 id="_2">二、三步接入</h2>
+<h3 id="1-powercontext-server-mcp">1. PowerContext Server 起来，并确认 MCP 在听</h3>
+<div class="codehilite"><pre><span></span><code>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>--force<span class="w"> </span><span class="s2">"powercontext[cli,server]==1.3.0"</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/powercontext-config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/powercontext-config
+powercontext<span class="w"> </span>config<span class="w"> </span>init<span class="w"> </span>--template<span class="w"> </span>--language<span class="w"> </span>zh<span class="w"> </span>--output<span class="w"> </span>.env
+powercontext<span class="w"> </span>config<span class="w"> </span>validate<span class="w"> </span>--env-file<span class="w"> </span>.env
+powercontext<span class="w"> </span>server<span class="w"> </span>run<span class="w"> </span>--env-file<span class="w"> </span>.env
+</code></pre></div>
+
+<p>验证时有两个小坑：</p>
+<ul>
+<li><code>powercontext ready</code> 在 Server 刚启动的几秒内可能还没就绪，循环重试到不是 <code>not_ready</code> 即可；</li>
+<li>对 <code>http://127.0.0.1:8000/mcp/</code> 发 <code>GET</code> 会返回 <code>406</code>，这不是挂——MCP 要求 <code>POST</code> 初始化握手；能返回 406 说明 HTTP 层已经通了。真正要确认的是 <code>POST</code> <code>initialize</code> 能拿到 200 和 <code>Mcp-Session-Id</code>。</li>
+</ul>
+<h3 id="2-lody-daemon">2. 装 Lody、登录并确认 daemon 在线</h3>
+<p>官方安装脚本可以只装不启动：<code>curl -fsSL https://api.lody.ai/install.sh | sh -s -- --no-start --channel stable</code>。之后：</p>
+<div class="codehilite"><pre><span></span><code>lody<span class="w"> </span>login<span class="w">          </span><span class="c1"># 打开 https://lody.ai/device?user_code=XXXXXXXX</span>
+lody<span class="w"> </span>daemon<span class="w"> </span>status<span class="w">  </span><span class="c1"># 确认 running / online / Backend connected</span>
+</code></pre></div>
+
+<p>设备码大约 10 分钟过期，过期就重新跑 <code>lody login</code> 拿新码。登录后 <code>lody workspace list</code> 能看到目标 workspace 和 owner 身份。</p>
+<h3 id="3-powercontext-mcp">3. 把 PowerContext 作为一个默认 MCP 加上</h3>
+<div class="codehilite"><pre><span></span><code>lody<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>powercontext<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--url<span class="w"> </span><span class="s2">"http://127.0.0.1:8000/mcp/"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--default<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--description<span class="w"> </span><span class="s2">"PowerContext: local project context and long-term memory"</span>
+
+lody<span class="w"> </span>mcp<span class="w"> </span>list<span class="w"> </span>--json
+</code></pre></div>
+
+<p><code>--json</code> 输出里应看到 <code>"transport": "http"</code>、<code>"configured": true</code>、<code>"enabledByDefault": true</code>。注意 URL 一定要带尾斜杠——这和官方文档保持一致，<code>/mcp</code> 会多一跳重定向，某些客户端对重定向并不友好。</p>
+<h2 id="agent">三、验证：让 agent 真的调一次工具</h2>
+<p>只看到 <code>mcp list</code> 里有条目不算数，要建一个最小会话让模型实际调用。这里用 CLI 跑：</p>
+<div class="codehilite"><pre><span></span><code>lody<span class="w"> </span>session<span class="w"> </span>create<span class="w"> </span>--workspace<span class="w"> </span>deng-jason<span class="w"> </span>--agent<span class="w"> </span><span class="s2">"Claude Code"</span><span class="w"> </span>--mode<span class="w"> </span>auto<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--title<span class="w"> </span><span class="s2">"MCP 联调验证"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--prompt<span class="w"> </span><span class="s2">"只调用一次 powercontext MCP 里的工具，不要读写任何本地文件，把工具名和结果摘要告诉我。"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--wait<span class="w"> </span>--timeout<span class="w"> </span><span class="m">120</span><span class="w"> </span>--json
+</code></pre></div>
+
+<p>本次真实返回（3.8 秒完成）：</p>
+<ul>
+<li>工具调用：<code>mcp__powercontext__list_scopes</code></li>
+<li>返回：<code>{"items":[{"scope_id":"scp_…","title":"Default","summary":"Default context","parent_scope_id":null}],"next_cursor":null}</code></li>
+<li>Agent 最终复述了 Scope 的 id、标题、摘要和版本，并确认没有碰本地文件。</li>
+</ul>
+<p>这一步同时验证了三件事：Lody 能把 MCP 配置下发给会话、PowerContext MCP 握手正常、工具返回的 JSON 能被模型正确消费。如果这一步能过，说明链路是通的。</p>
+<h2 id="_3">四、六个只在真机上出现的坑</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>现象</th>
+<th>根因</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>官方安装脚本下载超时</td>
+<td>单连接约 20KB/s，<code>daemon.gz</code> 77.5MB + <code>node.gz</code> 46MB，共约 123.5MB</td>
+<td>改 12 并发分片下载并用官方元数据核对 SHA-256，再执行 <code>daemon __sea-install-node</code> 和 <code>daemon install</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>daemon 显示 running，但 <code>Workspaces: 0</code>，日志里 <code>convex.lody.ai/.../sync</code> 无限重连、<code>BROKER_OUTCOME_UNKNOWN</code></td>
+<td>daemon 从受限 shell 启动时继承了临时 HTTP 代理（<code>127.0.0.1:&lt;随机端口&gt;</code>）和沙箱变量</td>
+<td>用干净环境重启：只保留 <code>HOME/USER/SHELL/TMPDIR/LANG/PATH</code>，不继承代理变量；之后机器注册成功、workspace Backend connected</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>lody agent-config ...</code> 一直没结果，以为卡死</td>
+<td>Lody 自动为 agent 配置下载托管运行时 <code>claude-code-2.1.341</code>（&gt;96MB，约 100KB/s），刷新能力花了约 <strong>19 分 33 秒</strong></td>
+<td>耐心等它在后台下完；看 <code>~/.lody/agent-binaries/.downloads/*.part</code> 是否在增长判断是否还活着</td>
+</tr>
+<tr>
+<td>4</td>
+<td>第一次会话报 MCP <code>HTTP 503: MCP connection unavailable. Check this service in Lody Settings.</code></td>
+<td>PowerContext Server 进程已经退出，8000 没有监听；之前用的是前台/会话内进程</td>
+<td>先确认 <code>curl -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/mcp/</code> 不是 <code>000</code>；重启 Server 后再开会话</td>
+</tr>
+<tr>
+<td>5</td>
+<td>会话状态停在 <code>requestPermission</code>，<code>--wait</code> 超时</td>
+<td>Claude Code 在 <code>default</code> 模式下调用 MCP 工具前要人工批准，CLI 侧没有审批界面</td>
+<td>自动化验证用 <code>--mode auto</code>；网页端在权限弹窗点允许</td>
+</tr>
+<tr>
+<td>6</td>
+<td>注册了自启服务，但重启后 8000 还是不通</td>
+<td><code>powercontext service install</code> 生成了 LaunchAgent，但当前沙箱 shell 里 <code>launchctl bootstrap gui/501</code> 报 <code>5: Input/output error</code>（连空白测试 plist 都失败），服务处于 <code>not_loaded</code></td>
+<td>在自己 Terminal 里执行 <code>powercontext service start</code> 并看 <code>powercontext service status</code> 的 <code>manager: running</code>、<code>server liveness: ready</code>；或用任意进程管理器保证 <code>powercontext server run</code> 常驻</td>
+</tr>
+</tbody>
+</table>
+<p>坑 2 和坑 6 是这次花时间最多的两类：<strong>一类是进程继承了不该继承的环境，另一类是进程根本没被系统托管起来</strong>。它们都不报“配置错误”，只表现为后台服务看起来活着、实际对外不可用。</p>
+<h2 id="_4">五、边界、耗时与一点提醒</h2>
+<ul>
+<li><strong>总耗时的大头是下载，不是配置。</strong> daemon/node 约 123.5MB、托管运行时 &gt;96MB，在慢网下分别约 10 分钟级和约 19 分 33 秒级；账号登录、MCP 添加、会话验证都是秒级。</li>
+<li><strong>本文验证到「MCP 工具可调用」为止。</strong> 没有声称已经实现“跨 agent 自动记忆共享”：参考文章里的 capture、recall、周期抽取记忆，依赖 Memory provider 和 <code>powercontext setup</code> 给每个 agent 装插件/hook；那需要上游 PowerContext ≥1.6.2、并在 Lody Settings 里连接，和这里的 MCP 路线是两条不同的入口。</li>
+<li><strong>MCP 路线适合的场景</strong>：已经有一个 PowerContext Server 和 MCP 客户端能力的 agent，想先把“能在会话里调用记忆工具”跑通；它不修改 agent 的全局配置，不会替你装插件，也不用每连一个 host 确认一次全局变更。</li>
+<li><strong>Memory provider 路线的取舍</strong>（参考文章已详述）：连接是全局的，连上后每条 prompt 会被捕获进本机 owner 的 PowerContext；Lody 的隔离会话 worktree 没有 Scope 绑定，会落到默认 Scope；disconnect 需要 <code>setup --remove</code>。如果只需要验证或临时调试，先走 MCP 更轻。</li>
+</ul>
+<blockquote>
+<p>实践顺序建议：先确认 8000 的 MCP 端点活着 → 再确认 daemon <code>online / Backend connected</code> → 再确认 <code>lody mcp list</code> 里 <code>enabledByDefault: true</code> → 最后建 <code>--mode auto</code> 的最小会话调一次工具。任何一步没确认，后面的报错都可能是假象。</p>
+</blockquote>
+<p>参考文章：https://powercontext.oceanbase.io/en/blog/lody-powercontext-shared-memory/
+PowerContext 安装文档：https://powercontext.oceanbase.io/en/docs/get-started/install-and-run/
+Lody 集成 PR（蔡蔡实现）：https://github.com/LodyAI/Lody/pull/3699</p>
+    </article>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc__title">本页目录</div>
+      <ul><li><a href="#_1">一、先对齐版本：两条路线的入口不是一回事</a></li><li><a href="#_2">二、三步接入</a><ul><li><a href="#1-powercontext-server-mcp">1. PowerContext Server 起来，并确认 MCP 在听</a></li><li><a href="#2-lody-daemon">2. 装 Lody、登录并确认 daemon 在线</a></li><li><a href="#3-powercontext-mcp">3. 把 PowerContext 作为一个默认 MCP 加上</a></li></ul></li><li><a href="#agent">三、验证：让 agent 真的调一次工具</a></li><li><a href="#_3">四、六个只在真机上出现的坑</a></li><li><a href="#_4">五、边界、耗时与一点提醒</a></li></ul>
+      <div class="toc__title" style="margin-top:22px">快捷键</div>
+      <div style="font-size:12.5px;color:var(--text-mute);line-height:1.9">
+        <code>/</code> 搜索文章<br>
+        <code>Esc</code> 关闭搜索
+      </div>
+    </aside>
+  </div>
+
+  <footer class="article-foot">
+    <div class="article-foot__label">标签</div>
+    <div class="tag-cloud" style="margin-bottom:8px">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/lody/">#Lody</a><a class="tag" href="/tags/mcp/">#MCP</a><a class="tag" href="/tags/engineering/">#工程实践</a><a class="tag" href="/tags/踩坑/">#踩坑</a>    </div>
+
+    <div class="post-nav">
+      <a href="/posts/locomo-scope-registration-order/">
+        <span class="dir">← 上一篇 · 2026-12-15</span>
+        <span class="ttl">Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</span>
+      </a>
+      <a href="/posts/chinese-function-words-query-admission/" style="text-align:right">
+        <span class="dir">下一篇 · 2026-12-15 →</span>
+        <span class="ttl">多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</span>
+      </a>
+    </div>
+
+    <div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-top>↑ 回到顶部</button>
+      <a class="btn" href="/archive/">全部文章</a>
+      <a class="btn" href="https://github.com/jasondeng1997/issues" target="_blank" rel="noopener">反馈问题</a>
+    </div>
+  </footer>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div>
+        <h4>JasonDeng 的技术随笔</h4>
+        <p>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</p>
+      </div>
+      <div>
+        <h4>导航</h4>
+        <div class="site-footer__links">
+<a href="/">首页</a><a href="/archive/">归档</a><a href="/tags/">标签</a><a href="/about/">关于</a><a href="/admin/">写文章</a>          <a href="/feed.xml">RSS 订阅</a>
+        </div>
+      </div>
+      <div>
+        <h4>找到我</h4>
+        <div class="site-footer__links">
+          <a href="https://github.com/jasondeng1997" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://juejin.cn/user/3711599231642845" target="_blank" rel="noopener">掘金</a>
+          <a href="mailto:15301580353@163.com">15301580353@163.com</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
+      <span>共 20 篇文章 · 构建于 2026-12-15 07:16</span>
+    </div>
+  </div>
+</footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-label="站内搜索">
+  <input class="search-dialog__input" id="search-input" type="search" placeholder="搜索文章标题、标签、正文…" autocomplete="off" spellcheck="false">
+  <div class="search-dialog__results" id="search-results"></div>
+</dialog>
+
+<script src="/assets/static/main.js" defer></script>
+</body>
+</html>

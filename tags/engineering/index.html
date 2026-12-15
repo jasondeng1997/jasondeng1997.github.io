@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>#工程实践 标签下的文章 — JasonDeng 的技术随笔</title>
-<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 13 篇。">
+<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 14 篇。">
 <meta name="author" content="JasonDeng">
 <meta name="keywords" content="JasonDeng,技术博客,后端,Go,Java,分布式,中间件,微服务,RocketMQ,Apache Dubbo,Dubbo Committer">
 <meta name="theme-color" content="#ffffff">
@@ -71,7 +71,7 @@
       <a href="/">首页</a><span>/</span><a href="/tags/">标签</a><span>/</span><span>#工程实践</span>
     </nav>
     <h1>#工程实践</h1>
-    <p>共 13 篇相关文章。</p>
+    <p>共 14 篇相关文章。</p>
   </div>
 </section>
 
@@ -97,6 +97,16 @@
   <h3>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</h3>
 <p>LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。</p>  <div class="post-card__tags">
 <span class="tag">#PowerContext</span><span class="tag">#评测</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
+</a>
+<a class="post-card" href="/posts/connect-powercontext-to-lody-hands-on/">
+  <div class="post-card__meta">
+    <span>2026-12-15</span>
+    <span class="dot"></span>
+    <span>4 分钟阅读</span>
+<span class="dot"></span><span>1498 字</span>  </div>
+  <h3>把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑</h3>
+<p>官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。</p>  <div class="post-card__tags">
+<span class="tag">#PowerContext</span><span class="tag">#Lody</span><span class="tag">#MCP</span><span class="tag">#工程实践</span><span class="tag">#踩坑</span>  </div>
 </a>
 <a class="post-card" href="/posts/chinese-function-words-query-admission/">
   <div class="post-card__meta">
@@ -221,8 +231,8 @@
     </div>
     <div class="tag-cloud">
     <a class="tag" href="/tags/复盘/">#复盘<span class="count">6</span></a>
+    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">5</span></a>
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">4</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
@@ -236,10 +246,10 @@
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
     <a class="tag" href="/tags/llm/">#LLM<span class="count">1</span></a>
+    <a class="tag" href="/tags/lody/">#Lody<span class="count">1</span></a>
+    <a class="tag" href="/tags/mcp/">#MCP<span class="count">1</span></a>
     <a class="tag" href="/tags/oceanbase/">#OceanBase<span class="count">1</span></a>
     <a class="tag" href="/tags/rpc/">#RPC<span class="count">1</span></a>
-    <a class="tag" href="/tags/rocketmq/">#RocketMQ<span class="count">1</span></a>
-    <a class="tag" href="/tags/token/">#Token 优化<span class="count">1</span></a>
 </div>
 
   </div>
@@ -270,7 +280,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 19 篇文章 · 构建于 2026-12-15 07:07</span>
+      <span>共 20 篇文章 · 构建于 2026-12-15 07:16</span>
     </div>
   </div>
 </footer>

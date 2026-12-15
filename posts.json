@@ -24,6 +24,19 @@
     "summary": "LoCoMo 评测 runner 把 `benchmark:locomo:<run_id>:<sample_id>` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。"
   },
   {
+    "title": "把 PowerContext 接进 Lody：MCP 路线的一次完整实操，和六个真机坑",
+    "url": "/posts/connect-powercontext-to-lody-hands-on/",
+    "date": "2026-12-15",
+    "tags": [
+      "PowerContext",
+      "Lody",
+      "MCP",
+      "工程实践",
+      "踩坑"
+    ],
+    "summary": "官方文章里 Lody 从 v0.121.0 起把 PowerContext 当记忆提供方接入，靠的是 PowerContext 1.6.2+ 的 doctor/setup 三条 CLI 命令。这篇记录另一条同样落地的路线——把本地 PowerContext Server 的 MCP 端点挂进 Lody workspace，从零装到一次真实的工具调用，附耗时、实测输出和六个只会在真机上出现的坑。"
+  },
+  {
     "title": "多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线",
     "url": "/posts/chinese-function-words-query-admission/",
     "date": "2026-12-15",
