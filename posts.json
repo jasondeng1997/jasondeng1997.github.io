@@ -1,5 +1,41 @@
 [
   {
+    "title": "空结果不说为什么：给上下文准备加一个「按需开启」的降级理由",
+    "url": "/posts/prepared-context-degradation-reason/",
+    "date": "2026-12-15",
+    "tags": [
+      "PowerContext",
+      "API 设计",
+      "可观测性",
+      "工程实践"
+    ],
+    "summary": "prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: \"empty\" 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。"
+  },
+  {
+    "title": "多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线",
+    "url": "/posts/chinese-function-words-query-admission/",
+    "date": "2026-12-15",
+    "tags": [
+      "PowerContext",
+      "搜索",
+      "中文分词",
+      "工程实践"
+    ],
+    "summary": "一个中文提问多打一个字，就会被自己的查询词数量抬高的及格线拒掉；再多打一个「的」，又因为匹配到条目里那个「的」跨过门槛被放行。修法是让功能词在查询准入前出局——但删到什么程度，reviewer 用真实 SQLite 搜索给出了四条边界。"
+  },
+  {
+    "title": "同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本",
+    "url": "/posts/atomic-memory-repeated-body-compaction/",
+    "date": "2026-12-15",
+    "tags": [
+      "PowerContext",
+      "Token 优化",
+      "LLM",
+      "工程实践"
+    ],
+    "summary": "原子记忆抽取的输入里，同一份 Source 正文会被 content、payload、额外 projections 各带一份，观测类 Source 最多出现 4 次，吃掉 24,000 token 上限的 40–60%。#2163 做的是只删「规范化后完全等于正文」的副本——review 用真实 SQLite 证明，按字段名删会顺手删掉独立事实。"
+  },
+  {
     "title": "「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断",
     "url": "/posts/directory-absence-is-not-proof/",
     "date": "2026-11-12",

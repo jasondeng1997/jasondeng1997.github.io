@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>空结果不说为什么：给上下文准备加一个「按需开启」的降级理由 — JasonDeng 的技术随笔</title>
+<meta name="description" content="prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。">
+<meta name="author" content="JasonDeng">
+<meta name="keywords" content="PowerContext,API 设计,可观测性,工程实践">
+<meta name="theme-color" content="#ffffff">
+<meta name="generator" content="custom-static-generator">
+<link rel="canonical" href="https://jasondeng1997.github.io/posts/prepared-context-degradation-reason/">
+
+<link rel="icon" href="/assets/static/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="JasonDeng 的技术随笔" href="/feed.xml">
+<link rel="stylesheet" href="/assets/static/style.css">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JasonDeng 的技术随笔">
+<meta property="og:title" content="空结果不说为什么：给上下文准备加一个「按需开启」的降级理由">
+<meta property="og:description" content="prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。">
+<meta property="og:url" content="https://jasondeng1997.github.io/posts/prepared-context-degradation-reason/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "\u7a7a\u7ed3\u679c\u4e0d\u8bf4\u4e3a\u4ec0\u4e48\uff1a\u7ed9\u4e0a\u4e0b\u6587\u51c6\u5907\u52a0\u4e00\u4e2a\u300c\u6309\u9700\u5f00\u542f\u300d\u7684\u964d\u7ea7\u7406\u7531",
+  "description": "prepare_context \u7684\u8bed\u4e49\u53ec\u56de\u901a\u9053\u8d85\u65f6\u6216\u4e0d\u53ef\u7528\u65f6\uff0c\u4f1a\u9000\u56de\u7eaf\u8bcd\u6cd5\u68c0\u7d22\uff0c\u4f46\u54cd\u5e94\u91cc\u7684 status: \"empty\" \u5206\u4e0d\u6e05\u300c\u6ca1\u6709\u547d\u4e2d\u300d\u548c\u300c\u8bed\u4e49\u901a\u9053\u6839\u672c\u6ca1\u8dd1\u300d\u3002\u7ed9\u54cd\u5e94\u52a0\u4e00\u4e2a reason \u770b\u8d77\u6765\u53ea\u662f\u52a0\u4e2a\u5b57\u6bb5\uff0creview \u5374\u6307\u51fa\uff1a\u591a\u4e00\u4e2a key \u4f1a\u8ba9\u4e5d\u4e2a Host \u7684\u4e25\u683c\u6821\u9a8c\u5668\u62d2\u6536\u6574\u4efd\u4e0a\u4e0b\u6587\u3002",
+  "datePublished": "2026-12-15",
+  "dateModified": "2026-12-15",
+  "url": "https://jasondeng1997.github.io/posts/prepared-context-degradation-reason/",
+  "author": { "@type": "Person", "name": "JasonDeng", "url": "https://github.com/jasondeng1997" },
+  "publisher": { "@type": "Organization", "name": "JasonDeng \u7684\u6280\u672f\u968f\u7b14" },
+  "keywords": "PowerContext,API \u8bbe\u8ba1,\u53ef\u89c2\u6d4b\u6027,\u5de5\u7a0b\u5b9e\u8df5",
+  "articleSection": "PowerContext"
+}
+</script>
+</head>
+<body>
+<a class="sr-only" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark">JD</span>
+      <span class="brand__text">
+        JasonDeng
+        <small>技术随笔</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/archive/">归档</a>
+        <a href="/tags/">标签</a>
+        <a href="/about/">关于</a>
+        <a href="/admin/">写文章</a>
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" type="button" data-open-search aria-label="搜索文章（快捷键 /）" title="搜索（/）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深浅色主题" title="切换主题"></button>
+      <button class="icon-btn nav-toggle" type="button" id="nav-toggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="progress" id="progress-bar"></div>
+
+<header class="article-head">
+  <div class="wrap">
+    <div class="article-head__inner">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>/</span>
+        <a href="/archive/">归档</a><span>/</span>
+        <span>2026-12-15</span>
+      </nav>
+      <h1>空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</h1>
+<p class="lead" style="color:var(--text-soft);font-size:16.5px;margin:0 0 18px">prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。</p>      <div class="article-head__meta">
+        <span>2026-12-15</span>
+        <span class="dot"></span>
+        <span>4 分钟阅读</span>
+<span class="dot"></span><span>约 1366 字</span>      </div>
+      <div class="article-head__tags">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/api/">#API 设计</a><a class="tag" href="/tags/可观测性/">#可观测性</a><a class="tag" href="/tags/engineering/">#工程实践</a>      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout-post">
+    <article class="prose" id="article-body">
+      <h2 id="status-empty">一、<code>status: "empty"</code> 背后的两种命运</h2>
+<p><code>prepare_context</code> 会对查询向量做预算限制（<code>recall_embedding_timeout_seconds</code>）。预算耗尽时，准备流程不会失败，而是继续走纯词法检索。问题出在回执上：<code>status: "empty"</code> 看起来一模一样——<strong>要么是什么都没命中，要么是语义召回那条路根本没走</strong>。</p>
+<h1 id="2042-warning-2144-issue-2039">2042 先加了运行时设置和服务端 WARNING 日志；#2144 收尾 issue #2039 剩下的那件事：让准备结果自己说出为什么降级。</h1>
+<p>调用方在请求里显式带 <code>"explain": true</code>，响应才会多出 <code>reason</code>：</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>何时出现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>inference_timeout</code></td>
+<td><code>recall_embedding_timeout_seconds</code> 预算耗尽</td>
+</tr>
+<tr>
+<td><code>inference_unavailable</code></td>
+<td>向量 provider 调用失败</td>
+</tr>
+<tr>
+<td>字段缺失</td>
+<td>没有丢失任何通道，包括从未请求向量的纯关键词部署</td>
+</tr>
+</tbody>
+</table>
+<p>这里的词表对着 RFC 1435 的 <code>SearchGroup.fallback_reason</code>：它一共四个值——<code>none</code>、<code>inference_unavailable</code>、<code>inference_timeout</code>、<code>reused_fts_fallback</code>。本层只承载两个推理失败值：<code>none</code> 用「字段缺失」表达；<code>reused_fts_fallback</code> 不属于这一层，由失败那一轮的 <code>inference_*</code> 决定。同一原因只能有一种拼写，所以响应里的 <code>reason</code> 和 <code>memory.search.embedding_fallback</code> 事件的 <code>error_code</code> 改成由同一个函数产出，删掉了两张互相翻译的字典。</p>
+<h2 id="host">二、第一个坑：第五个字段会让所有 Host 拒收</h2>
+<p>最自然的写法是把 <code>reason</code> 无条件加进 <code>PreparedContext</code>，哪怕是 <code>reason: null</code>。但这会直接打死默认路径。</p>
+<p>PowerContext 的每个 Host 都会校验准备好的上下文封套，而且大多数要求 key 集合<strong>完全相等</strong>：<code>zcode</code>、<code>opencode</code>、<code>dsh</code>、<code>pi</code>、<code>claude-code</code>、<code>codex</code>、<code>workbuddy</code>、<code>kimi-code</code>、<code>openclaw</code>。多一个字段，哪怕值是 <code>null</code>，校验器也会判定整份响应非法，然后把注入的上下文整个丢掉。</p>
+<p>PR 第一版就是这么挂的：<code>controlled-cli</code> 在 <code>fresh_session_failed_to_recall</code> 上失败，原因是 ZCode 校验器拒绝了第五个 key。RFC 1435 其实已经把规则写在了前面——<code>status</code>、<code>content</code>、<code>content_bytes</code> 的封套之外，可解释性必须放在显式开关后面。</p>
+<p><strong>修法是把字段变成 opt-in，并且真正「不发送」而不是发 <code>null</code>：</strong></p>
+<ul>
+<li><code>PrepareContextRequest.explain</code>：布尔值，默认 <code>false</code>，非必填；</li>
+<li><code>PreparedContext.reason</code>：可空、不在 spec 的 <code>required</code> 列表里，只在确实丢失通道时才发布；</li>
+<li>两个会返回准备的入口（<code>/v1/context/prepare</code> 和 <code>/v1/handoff/hint</code>）注册 <code>response_model_exclude_unset=True</code>；</li>
+<li><code>mapping.py</code> 逐字段构造响应，而不是 dump 整个模型——因为对「精确 key 集合」校验器来说，<code>null</code> 和缺省不等价；</li>
+<li>不解释的请求拿到的仍是逐字节相同的四字段封套；空准备里 <code>content: null</code> 依然保留，丢掉它同样会从另一边击穿校验器。</li>
+</ul>
+<h2 id="explain-false">三、第二个坑：客户端替你把 <code>explain: false</code> 发了出去</h2>
+<p>字段在服务端默认关闭还不够。Python 客户端对 <code>PREPARE_CONTEXT</code> 这个操作特意序列化默认值——因为旧 Server 需要它已经认识的字段。于是调用方只是写了：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">prepare_context</span><span class="p">(</span><span class="n">PrepareContextRequest</span><span class="p">(</span><span class="n">scope_id</span><span class="o">=...</span><span class="p">,</span> <span class="n">query</span><span class="o">=...</span><span class="p">))</span>
+</code></pre></div>
+
+<p>客户端就不声不响地发出了 <code>"explain": false</code>。<strong>新客户端连旧 Server 时，这个新键会被旧 Server 判为非法，普通准备直接变成 HTTP 422。</strong></p>
+<p>这个洞是 hidb4ai 实测出来的：用当前 head 的 SDK 打一个目标版本为 <code>30e3f1b1</code> 的本地 Server，得到 422 <code>invalid_request</code>；把 payload 里的 <code>explain</code> 去掉重放，立刻 200。修法只有几行：对 <code>PREPARE_CONTEXT</code>，只有当 <code>payload.get("explain", False)</code> 为真时才保留这个键，否则在发送前 <code>pop</code> 掉。<code>false</code> 和「不出现」请求语义相同，那就让它等于不存在。</p>
+<h2 id="_1">四、第三个坑：同一原因的两套拼写与一段错描述</h2>
+<p>review 还揪出两处「说得和做的不一致」：</p>
+<ul>
+<li><strong>词表漂移。</strong> 最初 <code>reason</code> 用 <code>embedding_timeout</code> / <code>embedding_unavailable</code>，而 fallback 事件的 <code>error_code</code> 用 <code>inference_timeout</code> / <code>inference_unavailable</code>，中间靠两张字典翻译。现在两者由同一个函数产生，事件和字段不可能再对同一个原因说两种话。多个通道同时丢失时，超时优先于 provider 不可用——前者能靠调预算解决，后者不能，报错要指向有用的旋钮。</li>
+<li><strong>文档把 RFC 1435 写成了「四值减 none」。</strong> 实际上漏掉的是 <code>reused_fts_fallback</code>。五个位置（OpenAPI 描述、中英文 <code>prepare-context-text</code> 文档及生成副本）统一改成「只发布 RFC 1435 四个拼写里的两个推理失败值」，并写明另两个为什么分别以缺省和不属于本层表达。</li>
+</ul>
+<h2 id="_2">五、证据与边界</h2>
+<p>PR #2144 共改 26 个文件、<code>+644/-46</code>，2026-10-23 合并。测试覆盖：</p>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新增 <code>test_prepared_context_degradation.py</code>（优先级折叠、默认值、序列化、双向映射、非法原因拒绝）</td>
+<td>14 passed</td>
+</tr>
+<tr>
+<td><code>test_recall_embedding_timeout.py</code>（超时、provider 失败、预算足够、无模型部署、未 explain 仍写事件）</td>
+<td>6 passed</td>
+</tr>
+<tr>
+<td>API 契约 / server / client / transport / prepared_context / topic_memory_search 一组</td>
+<td>304 passed</td>
+</tr>
+<tr>
+<td><code>test_handoff_hints.py</code></td>
+<td>1 passed</td>
+</tr>
+</tbody>
+</table>
+<p>特意没做的两件事也写在了 PR 里：<code>#2042</code> 留下的 0.25 秒默认预算没动（issue 的表格显示调到 2 秒后同一请求 10/10 变成 <code>ready</code>，但那是产品决策）；统计口径里区分「没命中」和「没用语义通道」的那一项也没做，它需要单独的 schema 决策。</p>
+<p>还有一个仍未定案的问题：<code>explain</code> / <code>reason</code> 是该留在顶层，还是并进 RFC 1435 更完整的 Receipt。目前没有官方 Host 发送 <code>explain</code>，所以在发布前改设计仍然是<strong>非破坏性的</strong>；一旦发布，再挪就是断代变更。这也是为什么 PR 描述里把两种方案并列写出来，而不是假装已经定了。</p>
+<blockquote>
+<p>经验法则：在严格封套校验的生态里，加字段是协议变更，不是加一列。<strong>可选字段要能真正「不出现」，而且请求侧的新默认值也不能默认发送。</strong></p>
+<p>经验法则二：跨层复用的枚举值，先数清楚源头有几个值。少一个值比多一个值更隐蔽——因为接口测试永远是绿的，只有文档和运营的系统日志会对不上。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/2144
+关联 issue：https://github.com/oceanbase/powercontext/issues/2039</p>
+    </article>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc__title">本页目录</div>
+      <ul><li><a href="#status-empty">一、status: &quot;empty&quot; 背后的两种命运</a></li><li><a href="#host">二、第一个坑：第五个字段会让所有 Host 拒收</a></li><li><a href="#explain-false">三、第二个坑：客户端替你把 explain: false 发了出去</a></li><li><a href="#_1">四、第三个坑：同一原因的两套拼写与一段错描述</a></li><li><a href="#_2">五、证据与边界</a></li></ul>
+      <div class="toc__title" style="margin-top:22px">快捷键</div>
+      <div style="font-size:12.5px;color:var(--text-mute);line-height:1.9">
+        <code>/</code> 搜索文章<br>
+        <code>Esc</code> 关闭搜索
+      </div>
+    </aside>
+  </div>
+
+  <footer class="article-foot">
+    <div class="article-foot__label">标签</div>
+    <div class="tag-cloud" style="margin-bottom:8px">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/api/">#API 设计</a><a class="tag" href="/tags/可观测性/">#可观测性</a><a class="tag" href="/tags/engineering/">#工程实践</a>    </div>
+
+    <div class="post-nav">
+<div class="empty"></div>      <a href="/posts/chinese-function-words-query-admission/" style="text-align:right">
+        <span class="dir">下一篇 · 2026-12-15 →</span>
+        <span class="ttl">多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</span>
+      </a>
+    </div>
+
+    <div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-top>↑ 回到顶部</button>
+      <a class="btn" href="/archive/">全部文章</a>
+      <a class="btn" href="https://github.com/jasondeng1997/issues" target="_blank" rel="noopener">反馈问题</a>
+    </div>
+  </footer>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div>
+        <h4>JasonDeng 的技术随笔</h4>
+        <p>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</p>
+      </div>
+      <div>
+        <h4>导航</h4>
+        <div class="site-footer__links">
+<a href="/">首页</a><a href="/archive/">归档</a><a href="/tags/">标签</a><a href="/about/">关于</a><a href="/admin/">写文章</a>          <a href="/feed.xml">RSS 订阅</a>
+        </div>
+      </div>
+      <div>
+        <h4>找到我</h4>
+        <div class="site-footer__links">
+          <a href="https://github.com/jasondeng1997" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://juejin.cn/user/3711599231642845" target="_blank" rel="noopener">掘金</a>
+          <a href="mailto:15301580353@163.com">15301580353@163.com</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
+      <span>共 18 篇文章 · 构建于 2026-12-15 07:04</span>
+    </div>
+  </div>
+</footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-label="站内搜索">
+  <input class="search-dialog__input" id="search-input" type="search" placeholder="搜索文章标题、标签、正文…" autocomplete="off" spellcheck="false">
+  <div class="search-dialog__results" id="search-results"></div>
+</dialog>
+
+<script src="/assets/static/main.js" defer></script>
+</body>
+</html>

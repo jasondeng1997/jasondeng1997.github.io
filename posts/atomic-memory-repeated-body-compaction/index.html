@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本 — JasonDeng 的技术随笔</title>
+<meta name="description" content="原子记忆抽取的输入里，同一份 Source 正文会被 content、payload、额外 projections 各带一份，观测类 Source 最多出现 4 次，吃掉 24,000 token 上限的 40–60%。#2163 做的是只删「规范化后完全等于正文」的副本——review 用真实 SQLite 证明，按字段名删会顺手删掉独立事实。">
+<meta name="author" content="JasonDeng">
+<meta name="keywords" content="PowerContext,Token 优化,LLM,工程实践">
+<meta name="theme-color" content="#ffffff">
+<meta name="generator" content="custom-static-generator">
+<link rel="canonical" href="https://jasondeng1997.github.io/posts/atomic-memory-repeated-body-compaction/">
+
+<link rel="icon" href="/assets/static/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="JasonDeng 的技术随笔" href="/feed.xml">
+<link rel="stylesheet" href="/assets/static/style.css">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JasonDeng 的技术随笔">
+<meta property="og:title" content="同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本">
+<meta property="og:description" content="原子记忆抽取的输入里，同一份 Source 正文会被 content、payload、额外 projections 各带一份，观测类 Source 最多出现 4 次，吃掉 24,000 token 上限的 40–60%。#2163 做的是只删「规范化后完全等于正文」的副本——review 用真实 SQLite 证明，按字段名删会顺手删掉独立事实。">
+<meta property="og:url" content="https://jasondeng1997.github.io/posts/atomic-memory-repeated-body-compaction/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "\u540c\u4e00\u6bb5\u6b63\u6587\u9001\u4e86\u4e09\u904d\uff1a\u538b\u7f29\u539f\u5b50\u8bb0\u5fc6\u62bd\u53d6\u8f93\u5165\u91cc\u7684\u91cd\u590d\u526f\u672c",
+  "description": "\u539f\u5b50\u8bb0\u5fc6\u62bd\u53d6\u7684\u8f93\u5165\u91cc\uff0c\u540c\u4e00\u4efd Source \u6b63\u6587\u4f1a\u88ab content\u3001payload\u3001\u989d\u5916 projections \u5404\u5e26\u4e00\u4efd\uff0c\u89c2\u6d4b\u7c7b Source \u6700\u591a\u51fa\u73b0 4 \u6b21\uff0c\u5403\u6389 24,000 token \u4e0a\u9650\u7684 40\u201360%\u3002#2163 \u505a\u7684\u662f\u53ea\u5220\u300c\u89c4\u8303\u5316\u540e\u5b8c\u5168\u7b49\u4e8e\u6b63\u6587\u300d\u7684\u526f\u672c\u2014\u2014review \u7528\u771f\u5b9e SQLite \u8bc1\u660e\uff0c\u6309\u5b57\u6bb5\u540d\u5220\u4f1a\u987a\u624b\u5220\u6389\u72ec\u7acb\u4e8b\u5b9e\u3002",
+  "datePublished": "2026-12-15",
+  "dateModified": "2026-12-15",
+  "url": "https://jasondeng1997.github.io/posts/atomic-memory-repeated-body-compaction/",
+  "author": { "@type": "Person", "name": "JasonDeng", "url": "https://github.com/jasondeng1997" },
+  "publisher": { "@type": "Organization", "name": "JasonDeng \u7684\u6280\u672f\u968f\u7b14" },
+  "keywords": "PowerContext,Token \u4f18\u5316,LLM,\u5de5\u7a0b\u5b9e\u8df5",
+  "articleSection": "PowerContext"
+}
+</script>
+</head>
+<body>
+<a class="sr-only" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark">JD</span>
+      <span class="brand__text">
+        JasonDeng
+        <small>技术随笔</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/archive/">归档</a>
+        <a href="/tags/">标签</a>
+        <a href="/about/">关于</a>
+        <a href="/admin/">写文章</a>
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" type="button" data-open-search aria-label="搜索文章（快捷键 /）" title="搜索（/）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深浅色主题" title="切换主题"></button>
+      <button class="icon-btn nav-toggle" type="button" id="nav-toggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="progress" id="progress-bar"></div>
+
+<header class="article-head">
+  <div class="wrap">
+    <div class="article-head__inner">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>/</span>
+        <a href="/archive/">归档</a><span>/</span>
+        <span>2026-12-15</span>
+      </nav>
+      <h1>同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本</h1>
+<p class="lead" style="color:var(--text-soft);font-size:16.5px;margin:0 0 18px">原子记忆抽取的输入里，同一份 Source 正文会被 content、payload、额外 projections 各带一份，观测类 Source 最多出现 4 次，吃掉 24,000 token 上限的 40–60%。#2163 做的是只删「规范化后完全等于正文」的副本——review 用真实 SQLite 证明，按字段名删会顺手删掉独立事实。</p>      <div class="article-head__meta">
+        <span>2026-12-15</span>
+        <span class="dot"></span>
+        <span>3 分钟阅读</span>
+<span class="dot"></span><span>约 1166 字</span>      </div>
+      <div class="article-head__tags">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/token/">#Token 优化</a><a class="tag" href="/tags/llm/">#LLM</a><a class="tag" href="/tags/engineering/">#工程实践</a>      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout-post">
+    <article class="prose" id="article-body">
+      <h2 id="_1">一、同一段正文，在输入里出现了二到四次</h2>
+<p><code>project_atomic_memory_evidence()</code> 为每个 Source 生成一份 <code>AtomicMemoryEvidence</code>，里面有两条各自独立的正文载体：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">content</span> <span class="o">=</span> <span class="n">_JSON</span><span class="o">.</span><span class="n">validate_python</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+<span class="n">source_metadata</span> <span class="o">=</span> <span class="n">_JSON</span><span class="o">.</span><span class="n">validate_python</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"json"</span><span class="p">,</span> <span class="n">by_alias</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</code></pre></div>
+
+<p><code>source_metadata</code> 是整份 Source 的 dump，正文自然又在里面出现一次：</p>
+<table>
+<thead>
+<tr>
+<th>表示形态</th>
+<th>正文重复位置</th>
+<th style="text-align: right;">副本数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>native</code>（HTTP <code>capture_source</code> 产出的 <code>ContentSource</code>）</td>
+<td><code>content</code> + <code>source_metadata.content</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>observation</code>（Python SDK transport 产出的 <code>SourceObservation</code>）</td>
+<td><code>content</code> + <code>source_metadata.payload.content</code> + <code>source_metadata.projections[].value.content</code></td>
+<td style="text-align: right;">3（带 <code>wire_content</code> 时 4）</td>
+</tr>
+</tbody>
+</table>
+<p>按 issue #2137 的测算，这相当于把 <code>atomic_memory_input_tokens_limit</code>（24,000）的 <strong>40–60%</strong> 花在模型已经收到过的字节上。#2139 先压掉了 wire 载体；#2163 接着处理其余 projections。最终改动很小：2 个文件、<code>+322/-16</code>，其中新增测试文件 11 条用例。</p>
+<h2 id="_2">二、规则：只删规范化后完全相等的副本</h2>
+<h1 id="2163">2163 的核心判据不是「字段名像正文」，而是「值经规范化后等于本次实际抽取的正文」：</h1>
+<ul>
+<li>额外 projection 里的 <code>content</code>，只有其规范文本等于实际抽取正文时才移除；其它字段保留，不同内容的 <code>content</code> 保留；</li>
+<li>已消费的 text-evidence projection 只有在它的值就等于所选 evidence 对象时才移除；</li>
+<li>无法规范化的值（抛 <code>TypeError</code> / <code>ValueError</code>）一律保留，宁可多占 token，也不冒险删证据；</li>
+<li>能识别 native adapter 返回纯字符串的读取路径；adapter 给出的正文不同时，两份都留。</li>
+</ul>
+<p>最终实现把比较收进一个函数：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_duplicates_body</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">JsonValue</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="n">JsonValue</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_canonical_source_text</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="n">body</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+</code></pre></div>
+
+<p>public API、数据库 schema、迁移和已持久化的 Source 格式<strong>都不变</strong>；唯一变化是抽取输入里的重复正文副本变少。</p>
+<h2 id="review">三、review 抓出的两个洞：按名字删，删掉了独立事实</h2>
+<p>这个 PR 描述写得很清楚，但第一版实现仍被两位 reviewer 用可复现的探针打回两次：</p>
+<ol>
+<li><strong>结构化 <code>wire_content</code> 一次都没被删。</strong> 第一版判据是 <code>dumped.get("wire_content") == body</code>，可是真实写入路径里 <code>wire_content</code> 是原始结构化 JSON，<code>content</code> 才是规范文本——dict 和 str 比较恒为 <code>False</code>。探针 <code>wire_content = {"text": &lt;body&gt;, "kind": "note"}</code> 显示正文仍出现 <strong>2</strong> 次，整份输入 738 bytes。改成把 <code>wire_content</code> 经 <code>_canonical_source_text</code> 归一化后再和正文比较，结构化承载也覆盖到了。</li>
+<li><strong>独立事实被连带删掉。</strong> 第一版按字段名删除每个 projection 的 <code>content</code> 和 <code>payload.content</code>，不管它们是不是和正文相等。hidb4ai 构造了一个合法注册的 Source：text projection 是 <code>Use canary deployment.</code>，原始 payload 的 content 是 <code>The deployment region must be eu-west-1.</code>，另一个 projection 的 content 是 <code>The deployment budget is 37 units.</code>。提交到 SQLite 并 flush 后，<strong>两条独立事实都从抽取输入里消失了，游标却推进到了 1</strong>。修法回到「相等才删」：三份文本各自保留一份，对应测试 <code>test_a_projection_content_that_differs_from_the_body_is_not_a_copy</code>。</li>
+</ol>
+<p>这两条指向同一个病：<strong>压缩的条件必须是「内容相等」，不能是「字段该叫这个名字」。</strong> 名字是结构信息，相等才是内容事实。</p>
+<h2 id="_3">四、证据</h2>
+<p>新增测试文件共 11 条用例，覆盖的场景本身就说明了需要守住的边界：</p>
+<table>
+<thead>
+<tr>
+<th>用例方向</th>
+<th>验证内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正文只出现一次</td>
+<td>native Source；带 wire 字节的重复；结构化 wire 正文编码；无 text projection 的 observation</td>
+</tr>
+<tr>
+<td>不重复的不删</td>
+<td>wire 字节承载了别的内容；adapter 读到的正文与存储正文不同；projection 的 content 与正文不同</td>
+</tr>
+<tr>
+<td>其它元数据保留</td>
+<td>native Source 的其它 provenance 字段；observation 的 metadata 与 payload 其余字段；额外 projection 保留键但去掉重复正文</td>
+</tr>
+</tbody>
+</table>
+<p>验证结果：聚焦测试 <strong>157 passed, 3 skipped</strong>；SQLite 提交与 flush 探针确认独立的事实与不同的 adapter 正文存活、结构化 wire 正文只出现一次。<code>ruff</code> lint/format 与类型检查同步通过。</p>
+<h2 id="_4">五、边界与经验</h2>
+<ul>
+<li><strong>只压精确重复，不压语义重复。</strong> 同一个意思换种说法写两遍，本 PR 不会动它；那是摘要或去重模型该做的事，不是序列化层该猜的事。</li>
+<li><strong>数据保存归数据层。</strong> 改动集中在构造抽取输入的那一个函数里，没有改持久化格式，因此不存在迁移与回滚问题。</li>
+<li><strong>同一插入点的方案是竞品，不是增量。</strong> #2139 与本 PR 修改的是同一个函数、同一段 <code>source_metadata=...</code> 表达式，只是边界集合不同；谁后合入谁要解冲突。合并顺序本身没有技术高低，边界定义清楚才是重点。</li>
+</ul>
+<blockquote>
+<p>经验法则：优化 prompt 体积前，先列出「同一事实有几条序列化路径」。重复往往不在模型侧，而在你自己把整份对象 dump 进字符串字段的那一行。</p>
+<p>经验法则二：任何「删副本」的规则都要有反向用例——一份看起来该删、实际承载独立内容的数据。没有这条测试，去重就是一个延迟发作的数据丢失 bug。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/2163
+关联 issue：https://github.com/oceanbase/powercontext/issues/2137
+前一步压缩：https://github.com/oceanbase/powercontext/pull/2139</p>
+    </article>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc__title">本页目录</div>
+      <ul><li><a href="#_1">一、同一段正文，在输入里出现了二到四次</a></li><li><a href="#_2">二、规则：只删规范化后完全相等的副本</a></li><li><a href="#review">三、review 抓出的两个洞：按名字删，删掉了独立事实</a></li><li><a href="#_3">四、证据</a></li><li><a href="#_4">五、边界与经验</a></li></ul>
+      <div class="toc__title" style="margin-top:22px">快捷键</div>
+      <div style="font-size:12.5px;color:var(--text-mute);line-height:1.9">
+        <code>/</code> 搜索文章<br>
+        <code>Esc</code> 关闭搜索
+      </div>
+    </aside>
+  </div>
+
+  <footer class="article-foot">
+    <div class="article-foot__label">标签</div>
+    <div class="tag-cloud" style="margin-bottom:8px">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/token/">#Token 优化</a><a class="tag" href="/tags/llm/">#LLM</a><a class="tag" href="/tags/engineering/">#工程实践</a>    </div>
+
+    <div class="post-nav">
+      <a href="/posts/chinese-function-words-query-admission/">
+        <span class="dir">← 上一篇 · 2026-12-15</span>
+        <span class="ttl">多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</span>
+      </a>
+      <a href="/posts/directory-absence-is-not-proof/" style="text-align:right">
+        <span class="dir">下一篇 · 2026-11-12 →</span>
+        <span class="ttl">「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断</span>
+      </a>
+    </div>
+
+    <div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-top>↑ 回到顶部</button>
+      <a class="btn" href="/archive/">全部文章</a>
+      <a class="btn" href="https://github.com/jasondeng1997/issues" target="_blank" rel="noopener">反馈问题</a>
+    </div>
+  </footer>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div>
+        <h4>JasonDeng 的技术随笔</h4>
+        <p>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</p>
+      </div>
+      <div>
+        <h4>导航</h4>
+        <div class="site-footer__links">
+<a href="/">首页</a><a href="/archive/">归档</a><a href="/tags/">标签</a><a href="/about/">关于</a><a href="/admin/">写文章</a>          <a href="/feed.xml">RSS 订阅</a>
+        </div>
+      </div>
+      <div>
+        <h4>找到我</h4>
+        <div class="site-footer__links">
+          <a href="https://github.com/jasondeng1997" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://juejin.cn/user/3711599231642845" target="_blank" rel="noopener">掘金</a>
+          <a href="mailto:15301580353@163.com">15301580353@163.com</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
+      <span>共 18 篇文章 · 构建于 2026-12-15 07:04</span>
+    </div>
+  </div>
+</footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-label="站内搜索">
+  <input class="search-dialog__input" id="search-input" type="search" placeholder="搜索文章标题、标签、正文…" autocomplete="off" spellcheck="false">
+  <div class="search-dialog__results" id="search-results"></div>
+</dialog>
+
+<script src="/assets/static/main.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线 — JasonDeng 的技术随笔</title>
+<meta name="description" content="一个中文提问多打一个字，就会被自己的查询词数量抬高的及格线拒掉；再多打一个「的」，又因为匹配到条目里那个「的」跨过门槛被放行。修法是让功能词在查询准入前出局——但删到什么程度，reviewer 用真实 SQLite 搜索给出了四条边界。">
+<meta name="author" content="JasonDeng">
+<meta name="keywords" content="PowerContext,搜索,中文分词,工程实践">
+<meta name="theme-color" content="#ffffff">
+<meta name="generator" content="custom-static-generator">
+<link rel="canonical" href="https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/">
+
+<link rel="icon" href="/assets/static/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="JasonDeng 的技术随笔" href="/feed.xml">
+<link rel="stylesheet" href="/assets/static/style.css">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JasonDeng 的技术随笔">
+<meta property="og:title" content="多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线">
+<meta property="og:description" content="一个中文提问多打一个字，就会被自己的查询词数量抬高的及格线拒掉；再多打一个「的」，又因为匹配到条目里那个「的」跨过门槛被放行。修法是让功能词在查询准入前出局——但删到什么程度，reviewer 用真实 SQLite 搜索给出了四条边界。">
+<meta property="og:url" content="https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "\u591a\u6253\u4e00\u4e2a\u300c\u7684\u300d\u53cd\u800c\u901a\u8fc7\u4e86\uff1a\u4e2d\u6587\u865a\u8bcd\u600e\u6837\u6539\u5199\u68c0\u7d22\u81ea\u5df1\u7684\u53ca\u683c\u7ebf",
+  "description": "\u4e00\u4e2a\u4e2d\u6587\u63d0\u95ee\u591a\u6253\u4e00\u4e2a\u5b57\uff0c\u5c31\u4f1a\u88ab\u81ea\u5df1\u7684\u67e5\u8be2\u8bcd\u6570\u91cf\u62ac\u9ad8\u7684\u53ca\u683c\u7ebf\u62d2\u6389\uff1b\u518d\u591a\u6253\u4e00\u4e2a\u300c\u7684\u300d\uff0c\u53c8\u56e0\u4e3a\u5339\u914d\u5230\u6761\u76ee\u91cc\u90a3\u4e2a\u300c\u7684\u300d\u8de8\u8fc7\u95e8\u69db\u88ab\u653e\u884c\u3002\u4fee\u6cd5\u662f\u8ba9\u529f\u80fd\u8bcd\u5728\u67e5\u8be2\u51c6\u5165\u524d\u51fa\u5c40\u2014\u2014\u4f46\u5220\u5230\u4ec0\u4e48\u7a0b\u5ea6\uff0creviewer \u7528\u771f\u5b9e SQLite \u641c\u7d22\u7ed9\u51fa\u4e86\u56db\u6761\u8fb9\u754c\u3002",
+  "datePublished": "2026-12-15",
+  "dateModified": "2026-12-15",
+  "url": "https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/",
+  "author": { "@type": "Person", "name": "JasonDeng", "url": "https://github.com/jasondeng1997" },
+  "publisher": { "@type": "Organization", "name": "JasonDeng \u7684\u6280\u672f\u968f\u7b14" },
+  "keywords": "PowerContext,\u641c\u7d22,\u4e2d\u6587\u5206\u8bcd,\u5de5\u7a0b\u5b9e\u8df5",
+  "articleSection": "PowerContext"
+}
+</script>
+</head>
+<body>
+<a class="sr-only" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark">JD</span>
+      <span class="brand__text">
+        JasonDeng
+        <small>技术随笔</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/archive/">归档</a>
+        <a href="/tags/">标签</a>
+        <a href="/about/">关于</a>
+        <a href="/admin/">写文章</a>
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" type="button" data-open-search aria-label="搜索文章（快捷键 /）" title="搜索（/）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深浅色主题" title="切换主题"></button>
+      <button class="icon-btn nav-toggle" type="button" id="nav-toggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="progress" id="progress-bar"></div>
+
+<header class="article-head">
+  <div class="wrap">
+    <div class="article-head__inner">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>/</span>
+        <a href="/archive/">归档</a><span>/</span>
+        <span>2026-12-15</span>
+      </nav>
+      <h1>多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</h1>
+<p class="lead" style="color:var(--text-soft);font-size:16.5px;margin:0 0 18px">一个中文提问多打一个字，就会被自己的查询词数量抬高的及格线拒掉；再多打一个「的」，又因为匹配到条目里那个「的」跨过门槛被放行。修法是让功能词在查询准入前出局——但删到什么程度，reviewer 用真实 SQLite 搜索给出了四条边界。</p>      <div class="article-head__meta">
+        <span>2026-12-15</span>
+        <span class="dot"></span>
+        <span>4 分钟阅读</span>
+<span class="dot"></span><span>约 1337 字</span>      </div>
+      <div class="article-head__tags">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/搜索/">#搜索</a><a class="tag" href="/tags/中文分词/">#中文分词</a><a class="tag" href="/tags/engineering/">#工程实践</a>      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout-post">
+    <article class="prose" id="article-body">
+      <h2 id="_1">一、问题：查询自己抬高的及格线</h2>
+<p>PowerContext 的 <code>analyze_fts_query</code> 有一条写在文档里的约定：在放宽的召回闸门轮次里，未加引号的功能词不能独自撑起唯一的那次重合。可 <code>_QUERY_FUNCTION_WORDS</code> 只有英文，这条过滤对中文查询从未生效。</p>
+<p>原因在 Analyzer v1：它不做中文分词，一段连续的汉字会拆成「每字一个 unigram + 每两个相邻字一个 bigram」。于是中文查询里每多一个虚词字符，就会：</p>
+<ul>
+<li>进入查询自己的分母，把 <code>required_matches = ceil(len(query_terms) * 0.25)</code> 抬高；</li>
+<li>如果条目里恰好也出现过这个字，还会进入分子，变成一次「重合」。</li>
+</ul>
+<p>issue #1912 报的那条记录上，两种作用都能复现（基线 <code>ad75ccf2</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th style="text-align: right;">查询词数</th>
+<th style="text-align: right;">及格线</th>
+<th style="text-align: right;">命中数</th>
+<th>是否准入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PowerContext Server 地址</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+<td><strong>否</strong></td>
+</tr>
+<tr>
+<td><code>的 PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;"><strong>3</strong></td>
+<td><strong>是</strong></td>
+</tr>
+</tbody>
+</table>
+<p>那个「的」之所以让结果反转，不是随机波动：它既把及格线从 2 抬到了 3，又因为条目里含「的」而贡献了第 3 次命中。<strong>查询给自己加了一道门槛，又自己给自己递了一张豁免券。</strong></p>
+<h2 id="token">二、修法：按出处判定，而不是按 token 长相</h2>
+<p>第一反应是把中文虚词也列进过滤表。真正难的是「删到什么程度」——删多了会误伤内容字，删少了门槛还会被改写。</p>
+<p>最终 #1969 的方案是扩展现有机制，而不是另起一套：</p>
+<ul>
+<li><code>_QUERY_FUNCTION_CHARACTERS</code> 对照 <code>_QUERY_FUNCTION_WORDS</code> 的类别，覆盖结构助词、时态助词、系词、介词、连词、代词、疑问词、句末语气词和礼貌标记；否定词同样不放进去，与英文表一致。</li>
+<li>繁体写法一并覆盖：Analyzer v1 对所有汉字一视同仁，进入过滤的是码点，<code>麼</code> 和 <code>么</code> 是两个字符。</li>
+<li>双字 bigram 只有在<strong>两个字都是功能字</strong>时才算功能词；只要含一个内容字，它仍然携带证据。</li>
+<li>判定看<strong>出处</strong>不看形状：<code>flush_cjk</code> 在汉字串上生成 <code>u_</code>/<code>b_</code> 词，<code>flush_word</code> 在字母数字串上生成原样词。一个真实的字面标识符 <code>u_7684</code> 保留整词行为，只有由「的」生成的同名 token 才会被过滤。</li>
+<li>同时承载实义的字符故意不收：<code>地</code>、<code>得</code>（地址、地方、得到、取得），<code>有</code>、<code>会</code>、<code>能</code>、<code>要</code>、<code>帮</code>（有效、会议、功能、要求、帮助），以及既是动词的 <code>著</code>（著名、著作）。</li>
+</ul>
+<p>修改后的同一组查询：</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th style="text-align: right;">查询词数</th>
+<th style="text-align: right;">及格线</th>
+<th style="text-align: right;">命中数</th>
+<th>是否准入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PowerContext Server 地址</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>的 PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+</tbody>
+</table>
+<h2 id="review">三、review 里被打出来的四条边界</h2>
+<p>这个 PR 只有 2 个文件、<code>+354/-3</code>，但 review 的密度远高于改动量。Copilot 和 hidb4ai 用真实 SQLite Memory 搜索把边界一条条钉了出来：</p>
+<ol>
+<li><strong>字面标识符被误删。</strong> <code>alpha beta gamma u_7684</code> 查询把 <code>u_7684</code> 当成「的」从检索和准入里撤掉，而库里的 <code>alpha u_7684</code> 原本能命中；改成按源 span 是否起于 CJK 判定后才恢复。</li>
+<li><strong>边界 bigram 仍会抬高门槛。</strong> <code>alpha 项目地址</code> 保留 8 个词、需要 2 次命中；插入「的」后的 <code>alpha 的项目地址</code> 仍保留 <code>b_7684_9879</code>，变成 9 个词、需要 3 次。第一版改成「两个字任一为功能字就删」，结果把 <code>行为</code>、<code>方向</code>、<code>并发</code> 这类双字词唯一的 bigram 也删了——精确短语查询反被拒。最后把规则收回「两个字都为功能字」，边界承认删不干净，用测试钉住。</li>
+<li><strong>繁体查询仍能绕开。</strong> 只列简体时 <code>地址是什麼</code> 仍保留 <code>u_9ebc</code> 和 <code>b_4ec0_9ebc</code>，照样抬高自己的门槛；补齐 <code>麼 誰 嗎 們 這 還 請 對 給 讓 從 於 與 為 並 過</code> 后两边阈值一致。</li>
+<li><strong>描述和实测互相打架。</strong> 中间一版让 <code>请告诉我 PowerContext Server 地址是什么？</code> 从该拒变成被放行，与 PR 里「覆盖度规则不变」的说明矛盾；最终版本保留该拒绝，并补了回归断言。</li>
+</ol>
+<p>红基线量化了这些用例的价值：把 <code>search.py</code> 还原到 <code>ad75ccf2</code>，新增测试有 <strong>27</strong> 条失败；还原到分支上一个提交（bigram 规则过宽那一版），仍有 <strong>6</strong> 条失败。</p>
+<h2 id="_2">四、证据与验证</h2>
+<ul>
+<li><code>pytest tests/builtin/runtime/test_recall_sufficiency.py -q</code>：<strong>109 passed</strong></li>
+<li>加上 <code>tests/e2e/test_recall_sufficiency_gate.py</code>：<strong>146 passed</strong></li>
+<li>搜索、Topic Memory、持久化相关四组：<strong>126 passed, 26 skipped</strong></li>
+<li><code>ruff format --check</code>、<code>ruff check</code>、<code>ty check</code>：干净</li>
+</ul>
+<h2 id="_3">五、结局、边界与一条诚实的备注</h2>
+<p>这个 PR 最终<strong>没有合入</strong>：2026-10-15 维护者决定以 #1979 作为字分析与查询过滤的主实现，关闭 #1969 以避免两套方案并行；同时明确说「关闭并不意味着那些用例已经在 #1979 里验证」，要求把中文查询变体、字面标识符（<code>u_7684</code>）和 <code>行为</code>/<code>方向</code>/<code>并发</code> 这类内容词带入 #1979 的验证。<strong>关闭是收敛路线，不是问题已解决。</strong></p>
+<p>已知边界也留在正文里，没有藏：</p>
+<ul>
+<li>混合边界 bigram 仍保留一对，<code>alpha 项目地址</code>（8 词，需 2）与 <code>alpha 的项目地址</code>（9 词，需 3）的门槛差仍在。要彻底关掉需要 Analyzer v1 没有的分词能力，所以只记录、不拿真实复合词的召回失败去换。</li>
+<li>不做覆盖度或阈值变更：长查询该拒仍拒，不改排序、融合、通道权重；<code>analyze_text</code> 与已持久化的 Analyzer v1 投影完全不动，过滤只发生在查询侧。</li>
+</ul>
+<blockquote>
+<p>经验法则：查询侧的「停用词」不能只在 token 层判断。同一个 token 可能既来自分词器生成，也可能来自用户手打的字面标识符；分不清来源，过滤就会把证据一起删掉。</p>
+<p>经验法则二：收紧召回时先问「删掉它，原来靠它命中的合法查询怎么办」。<code>行为</code>、<code>方向</code>、<code>并发</code> 这三个词让「删掉所有含功能字的 bigram」从优化变成了回归。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/1969
+关联 issue：https://github.com/oceanbase/powercontext/issues/1912
+后续主实现：https://github.com/oceanbase/powercontext/pull/1979</p>
+    </article>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc__title">本页目录</div>
+      <ul><li><a href="#_1">一、问题：查询自己抬高的及格线</a></li><li><a href="#token">二、修法：按出处判定，而不是按 token 长相</a></li><li><a href="#review">三、review 里被打出来的四条边界</a></li><li><a href="#_2">四、证据与验证</a></li><li><a href="#_3">五、结局、边界与一条诚实的备注</a></li></ul>
+      <div class="toc__title" style="margin-top:22px">快捷键</div>
+      <div style="font-size:12.5px;color:var(--text-mute);line-height:1.9">
+        <code>/</code> 搜索文章<br>
+        <code>Esc</code> 关闭搜索
+      </div>
+    </aside>
+  </div>
+
+  <footer class="article-foot">
+    <div class="article-foot__label">标签</div>
+    <div class="tag-cloud" style="margin-bottom:8px">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/搜索/">#搜索</a><a class="tag" href="/tags/中文分词/">#中文分词</a><a class="tag" href="/tags/engineering/">#工程实践</a>    </div>
+
+    <div class="post-nav">
+      <a href="/posts/prepared-context-degradation-reason/">
+        <span class="dir">← 上一篇 · 2026-12-15</span>
+        <span class="ttl">空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</span>
+      </a>
+      <a href="/posts/atomic-memory-repeated-body-compaction/" style="text-align:right">
+        <span class="dir">下一篇 · 2026-12-15 →</span>
+        <span class="ttl">同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本</span>
+      </a>
+    </div>
+
+    <div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-top>↑ 回到顶部</button>
+      <a class="btn" href="/archive/">全部文章</a>
+      <a class="btn" href="https://github.com/jasondeng1997/issues" target="_blank" rel="noopener">反馈问题</a>
+    </div>
+  </footer>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div>
+        <h4>JasonDeng 的技术随笔</h4>
+        <p>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</p>
+      </div>
+      <div>
+        <h4>导航</h4>
+        <div class="site-footer__links">
+<a href="/">首页</a><a href="/archive/">归档</a><a href="/tags/">标签</a><a href="/about/">关于</a><a href="/admin/">写文章</a>          <a href="/feed.xml">RSS 订阅</a>
+        </div>
+      </div>
+      <div>
+        <h4>找到我</h4>
+        <div class="site-footer__links">
+          <a href="https://github.com/jasondeng1997" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://juejin.cn/user/3711599231642845" target="_blank" rel="noopener">掘金</a>
+          <a href="mailto:15301580353@163.com">15301580353@163.com</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
+      <span>共 18 篇文章 · 构建于 2026-12-15 07:04</span>
+    </div>
+  </div>
+</footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-label="站内搜索">
+  <input class="search-dialog__input" id="search-input" type="search" placeholder="搜索文章标题、标签、正文…" autocomplete="off" spellcheck="false">
+  <div class="search-dialog__results" id="search-results"></div>
+</dialog>
+
+<script src="/assets/static/main.js" defer></script>
+</body>
+</html>

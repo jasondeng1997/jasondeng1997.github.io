@@ -6,8 +6,340 @@
     <description>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</description>
     <language>zh-CN</language>
     <copyright>JasonDeng</copyright>
-    <lastBuildDate>Thu, 12 Nov 2026 09:00:00 +0800</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 09:00:00 +0800</lastBuildDate>
     <atom:link href="https://jasondeng1997.github.io/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</title>
+      <link>https://jasondeng1997.github.io/posts/prepared-context-degradation-reason/</link>
+      <guid isPermaLink="true">https://jasondeng1997.github.io/posts/prepared-context-degradation-reason/</guid>
+      <pubDate>Tue, 15 Dec 2026 09:00:00 +0800</pubDate>
+      <description>prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。</description>
+      <content:encoded><![CDATA[<h2 id="status-empty">一、<code>status: "empty"</code> 背后的两种命运</h2>
+<p><code>prepare_context</code> 会对查询向量做预算限制（<code>recall_embedding_timeout_seconds</code>）。预算耗尽时，准备流程不会失败，而是继续走纯词法检索。问题出在回执上：<code>status: "empty"</code> 看起来一模一样——<strong>要么是什么都没命中，要么是语义召回那条路根本没走</strong>。</p>
+<h1 id="2042-warning-2144-issue-2039">2042 先加了运行时设置和服务端 WARNING 日志；#2144 收尾 issue #2039 剩下的那件事：让准备结果自己说出为什么降级。</h1>
+<p>调用方在请求里显式带 <code>"explain": true</code>，响应才会多出 <code>reason</code>：</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>何时出现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>inference_timeout</code></td>
+<td><code>recall_embedding_timeout_seconds</code> 预算耗尽</td>
+</tr>
+<tr>
+<td><code>inference_unavailable</code></td>
+<td>向量 provider 调用失败</td>
+</tr>
+<tr>
+<td>字段缺失</td>
+<td>没有丢失任何通道，包括从未请求向量的纯关键词部署</td>
+</tr>
+</tbody>
+</table>
+<p>这里的词表对着 RFC 1435 的 <code>SearchGroup.fallback_reason</code>：它一共四个值——<code>none</code>、<code>inference_unavailable</code>、<code>inference_timeout</code>、<code>reused_fts_fallback</code>。本层只承载两个推理失败值：<code>none</code> 用「字段缺失」表达；<code>reused_fts_fallback</code> 不属于这一层，由失败那一轮的 <code>inference_*</code> 决定。同一原因只能有一种拼写，所以响应里的 <code>reason</code> 和 <code>memory.search.embedding_fallback</code> 事件的 <code>error_code</code> 改成由同一个函数产出，删掉了两张互相翻译的字典。</p>
+<h2 id="host">二、第一个坑：第五个字段会让所有 Host 拒收</h2>
+<p>最自然的写法是把 <code>reason</code> 无条件加进 <code>PreparedContext</code>，哪怕是 <code>reason: null</code>。但这会直接打死默认路径。</p>
+<p>PowerContext 的每个 Host 都会校验准备好的上下文封套，而且大多数要求 key 集合<strong>完全相等</strong>：<code>zcode</code>、<code>opencode</code>、<code>dsh</code>、<code>pi</code>、<code>claude-code</code>、<code>codex</code>、<code>workbuddy</code>、<code>kimi-code</code>、<code>openclaw</code>。多一个字段，哪怕值是 <code>null</code>，校验器也会判定整份响应非法，然后把注入的上下文整个丢掉。</p>
+<p>PR 第一版就是这么挂的：<code>controlled-cli</code> 在 <code>fresh_session_failed_to_recall</code> 上失败，原因是 ZCode 校验器拒绝了第五个 key。RFC 1435 其实已经把规则写在了前面——<code>status</code>、<code>content</code>、<code>content_bytes</code> 的封套之外，可解释性必须放在显式开关后面。</p>
+<p><strong>修法是把字段变成 opt-in，并且真正「不发送」而不是发 <code>null</code>：</strong></p>
+<ul>
+<li><code>PrepareContextRequest.explain</code>：布尔值，默认 <code>false</code>，非必填；</li>
+<li><code>PreparedContext.reason</code>：可空、不在 spec 的 <code>required</code> 列表里，只在确实丢失通道时才发布；</li>
+<li>两个会返回准备的入口（<code>/v1/context/prepare</code> 和 <code>/v1/handoff/hint</code>）注册 <code>response_model_exclude_unset=True</code>；</li>
+<li><code>mapping.py</code> 逐字段构造响应，而不是 dump 整个模型——因为对「精确 key 集合」校验器来说，<code>null</code> 和缺省不等价；</li>
+<li>不解释的请求拿到的仍是逐字节相同的四字段封套；空准备里 <code>content: null</code> 依然保留，丢掉它同样会从另一边击穿校验器。</li>
+</ul>
+<h2 id="explain-false">三、第二个坑：客户端替你把 <code>explain: false</code> 发了出去</h2>
+<p>字段在服务端默认关闭还不够。Python 客户端对 <code>PREPARE_CONTEXT</code> 这个操作特意序列化默认值——因为旧 Server 需要它已经认识的字段。于是调用方只是写了：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">prepare_context</span><span class="p">(</span><span class="n">PrepareContextRequest</span><span class="p">(</span><span class="n">scope_id</span><span class="o">=...</span><span class="p">,</span> <span class="n">query</span><span class="o">=...</span><span class="p">))</span>
+</code></pre></div>
+
+<p>客户端就不声不响地发出了 <code>"explain": false</code>。<strong>新客户端连旧 Server 时，这个新键会被旧 Server 判为非法，普通准备直接变成 HTTP 422。</strong></p>
+<p>这个洞是 hidb4ai 实测出来的：用当前 head 的 SDK 打一个目标版本为 <code>30e3f1b1</code> 的本地 Server，得到 422 <code>invalid_request</code>；把 payload 里的 <code>explain</code> 去掉重放，立刻 200。修法只有几行：对 <code>PREPARE_CONTEXT</code>，只有当 <code>payload.get("explain", False)</code> 为真时才保留这个键，否则在发送前 <code>pop</code> 掉。<code>false</code> 和「不出现」请求语义相同，那就让它等于不存在。</p>
+<h2 id="_1">四、第三个坑：同一原因的两套拼写与一段错描述</h2>
+<p>review 还揪出两处「说得和做的不一致」：</p>
+<ul>
+<li><strong>词表漂移。</strong> 最初 <code>reason</code> 用 <code>embedding_timeout</code> / <code>embedding_unavailable</code>，而 fallback 事件的 <code>error_code</code> 用 <code>inference_timeout</code> / <code>inference_unavailable</code>，中间靠两张字典翻译。现在两者由同一个函数产生，事件和字段不可能再对同一个原因说两种话。多个通道同时丢失时，超时优先于 provider 不可用——前者能靠调预算解决，后者不能，报错要指向有用的旋钮。</li>
+<li><strong>文档把 RFC 1435 写成了「四值减 none」。</strong> 实际上漏掉的是 <code>reused_fts_fallback</code>。五个位置（OpenAPI 描述、中英文 <code>prepare-context-text</code> 文档及生成副本）统一改成「只发布 RFC 1435 四个拼写里的两个推理失败值」，并写明另两个为什么分别以缺省和不属于本层表达。</li>
+</ul>
+<h2 id="_2">五、证据与边界</h2>
+<p>PR #2144 共改 26 个文件、<code>+644/-46</code>，2026-10-23 合并。测试覆盖：</p>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新增 <code>test_prepared_context_degradation.py</code>（优先级折叠、默认值、序列化、双向映射、非法原因拒绝）</td>
+<td>14 passed</td>
+</tr>
+<tr>
+<td><code>test_recall_embedding_timeout.py</code>（超时、provider 失败、预算足够、无模型部署、未 explain 仍写事件）</td>
+<td>6 passed</td>
+</tr>
+<tr>
+<td>API 契约 / server / client / transport / prepared_context / topic_memory_search 一组</td>
+<td>304 passed</td>
+</tr>
+<tr>
+<td><code>test_handoff_hints.py</code></td>
+<td>1 passed</td>
+</tr>
+</tbody>
+</table>
+<p>特意没做的两件事也写在了 PR 里：<code>#2042</code> 留下的 0.25 秒默认预算没动（issue 的表格显示调到 2 秒后同一请求 10/10 变成 <code>ready</code>，但那是产品决策）；统计口径里区分「没命中」和「没用语义通道」的那一项也没做，它需要单独的 schema 决策。</p>
+<p>还有一个仍未定案的问题：<code>explain</code> / <code>reason</code> 是该留在顶层，还是并进 RFC 1435 更完整的 Receipt。目前没有官方 Host 发送 <code>explain</code>，所以在发布前改设计仍然是<strong>非破坏性的</strong>；一旦发布，再挪就是断代变更。这也是为什么 PR 描述里把两种方案并列写出来，而不是假装已经定了。</p>
+<blockquote>
+<p>经验法则：在严格封套校验的生态里，加字段是协议变更，不是加一列。<strong>可选字段要能真正「不出现」，而且请求侧的新默认值也不能默认发送。</strong></p>
+<p>经验法则二：跨层复用的枚举值，先数清楚源头有几个值。少一个值比多一个值更隐蔽——因为接口测试永远是绿的，只有文档和运营的系统日志会对不上。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/2144
+关联 issue：https://github.com/oceanbase/powercontext/issues/2039</p>]]></content:encoded>
+<category>PowerContext</category>
+<category>API 设计</category>
+<category>可观测性</category>
+<category>工程实践</category>
+    </item>
+    <item>
+      <title>多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</title>
+      <link>https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/</link>
+      <guid isPermaLink="true">https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/</guid>
+      <pubDate>Tue, 15 Dec 2026 09:00:00 +0800</pubDate>
+      <description>一个中文提问多打一个字，就会被自己的查询词数量抬高的及格线拒掉；再多打一个「的」，又因为匹配到条目里那个「的」跨过门槛被放行。修法是让功能词在查询准入前出局——但删到什么程度，reviewer 用真实 SQLite 搜索给出了四条边界。</description>
+      <content:encoded><![CDATA[<h2 id="_1">一、问题：查询自己抬高的及格线</h2>
+<p>PowerContext 的 <code>analyze_fts_query</code> 有一条写在文档里的约定：在放宽的召回闸门轮次里，未加引号的功能词不能独自撑起唯一的那次重合。可 <code>_QUERY_FUNCTION_WORDS</code> 只有英文，这条过滤对中文查询从未生效。</p>
+<p>原因在 Analyzer v1：它不做中文分词，一段连续的汉字会拆成「每字一个 unigram + 每两个相邻字一个 bigram」。于是中文查询里每多一个虚词字符，就会：</p>
+<ul>
+<li>进入查询自己的分母，把 <code>required_matches = ceil(len(query_terms) * 0.25)</code> 抬高；</li>
+<li>如果条目里恰好也出现过这个字，还会进入分子，变成一次「重合」。</li>
+</ul>
+<p>issue #1912 报的那条记录上，两种作用都能复现（基线 <code>ad75ccf2</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th style="text-align: right;">查询词数</th>
+<th style="text-align: right;">及格线</th>
+<th style="text-align: right;">命中数</th>
+<th>是否准入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PowerContext Server 地址</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+<td><strong>否</strong></td>
+</tr>
+<tr>
+<td><code>的 PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;"><strong>3</strong></td>
+<td><strong>是</strong></td>
+</tr>
+</tbody>
+</table>
+<p>那个「的」之所以让结果反转，不是随机波动：它既把及格线从 2 抬到了 3，又因为条目里含「的」而贡献了第 3 次命中。<strong>查询给自己加了一道门槛，又自己给自己递了一张豁免券。</strong></p>
+<h2 id="token">二、修法：按出处判定，而不是按 token 长相</h2>
+<p>第一反应是把中文虚词也列进过滤表。真正难的是「删到什么程度」——删多了会误伤内容字，删少了门槛还会被改写。</p>
+<p>最终 #1969 的方案是扩展现有机制，而不是另起一套：</p>
+<ul>
+<li><code>_QUERY_FUNCTION_CHARACTERS</code> 对照 <code>_QUERY_FUNCTION_WORDS</code> 的类别，覆盖结构助词、时态助词、系词、介词、连词、代词、疑问词、句末语气词和礼貌标记；否定词同样不放进去，与英文表一致。</li>
+<li>繁体写法一并覆盖：Analyzer v1 对所有汉字一视同仁，进入过滤的是码点，<code>麼</code> 和 <code>么</code> 是两个字符。</li>
+<li>双字 bigram 只有在<strong>两个字都是功能字</strong>时才算功能词；只要含一个内容字，它仍然携带证据。</li>
+<li>判定看<strong>出处</strong>不看形状：<code>flush_cjk</code> 在汉字串上生成 <code>u_</code>/<code>b_</code> 词，<code>flush_word</code> 在字母数字串上生成原样词。一个真实的字面标识符 <code>u_7684</code> 保留整词行为，只有由「的」生成的同名 token 才会被过滤。</li>
+<li>同时承载实义的字符故意不收：<code>地</code>、<code>得</code>（地址、地方、得到、取得），<code>有</code>、<code>会</code>、<code>能</code>、<code>要</code>、<code>帮</code>（有效、会议、功能、要求、帮助），以及既是动词的 <code>著</code>（著名、著作）。</li>
+</ul>
+<p>修改后的同一组查询：</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th style="text-align: right;">查询词数</th>
+<th style="text-align: right;">及格线</th>
+<th style="text-align: right;">命中数</th>
+<th>是否准入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PowerContext Server 地址</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>的 PowerContext Server 地址是什么？</code></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>是</td>
+</tr>
+</tbody>
+</table>
+<h2 id="review">三、review 里被打出来的四条边界</h2>
+<p>这个 PR 只有 2 个文件、<code>+354/-3</code>，但 review 的密度远高于改动量。Copilot 和 hidb4ai 用真实 SQLite Memory 搜索把边界一条条钉了出来：</p>
+<ol>
+<li><strong>字面标识符被误删。</strong> <code>alpha beta gamma u_7684</code> 查询把 <code>u_7684</code> 当成「的」从检索和准入里撤掉，而库里的 <code>alpha u_7684</code> 原本能命中；改成按源 span 是否起于 CJK 判定后才恢复。</li>
+<li><strong>边界 bigram 仍会抬高门槛。</strong> <code>alpha 项目地址</code> 保留 8 个词、需要 2 次命中；插入「的」后的 <code>alpha 的项目地址</code> 仍保留 <code>b_7684_9879</code>，变成 9 个词、需要 3 次。第一版改成「两个字任一为功能字就删」，结果把 <code>行为</code>、<code>方向</code>、<code>并发</code> 这类双字词唯一的 bigram 也删了——精确短语查询反被拒。最后把规则收回「两个字都为功能字」，边界承认删不干净，用测试钉住。</li>
+<li><strong>繁体查询仍能绕开。</strong> 只列简体时 <code>地址是什麼</code> 仍保留 <code>u_9ebc</code> 和 <code>b_4ec0_9ebc</code>，照样抬高自己的门槛；补齐 <code>麼 誰 嗎 們 這 還 請 對 給 讓 從 於 與 為 並 過</code> 后两边阈值一致。</li>
+<li><strong>描述和实测互相打架。</strong> 中间一版让 <code>请告诉我 PowerContext Server 地址是什么？</code> 从该拒变成被放行，与 PR 里「覆盖度规则不变」的说明矛盾；最终版本保留该拒绝，并补了回归断言。</li>
+</ol>
+<p>红基线量化了这些用例的价值：把 <code>search.py</code> 还原到 <code>ad75ccf2</code>，新增测试有 <strong>27</strong> 条失败；还原到分支上一个提交（bigram 规则过宽那一版），仍有 <strong>6</strong> 条失败。</p>
+<h2 id="_2">四、证据与验证</h2>
+<ul>
+<li><code>pytest tests/builtin/runtime/test_recall_sufficiency.py -q</code>：<strong>109 passed</strong></li>
+<li>加上 <code>tests/e2e/test_recall_sufficiency_gate.py</code>：<strong>146 passed</strong></li>
+<li>搜索、Topic Memory、持久化相关四组：<strong>126 passed, 26 skipped</strong></li>
+<li><code>ruff format --check</code>、<code>ruff check</code>、<code>ty check</code>：干净</li>
+</ul>
+<h2 id="_3">五、结局、边界与一条诚实的备注</h2>
+<p>这个 PR 最终<strong>没有合入</strong>：2026-10-15 维护者决定以 #1979 作为字分析与查询过滤的主实现，关闭 #1969 以避免两套方案并行；同时明确说「关闭并不意味着那些用例已经在 #1979 里验证」，要求把中文查询变体、字面标识符（<code>u_7684</code>）和 <code>行为</code>/<code>方向</code>/<code>并发</code> 这类内容词带入 #1979 的验证。<strong>关闭是收敛路线，不是问题已解决。</strong></p>
+<p>已知边界也留在正文里，没有藏：</p>
+<ul>
+<li>混合边界 bigram 仍保留一对，<code>alpha 项目地址</code>（8 词，需 2）与 <code>alpha 的项目地址</code>（9 词，需 3）的门槛差仍在。要彻底关掉需要 Analyzer v1 没有的分词能力，所以只记录、不拿真实复合词的召回失败去换。</li>
+<li>不做覆盖度或阈值变更：长查询该拒仍拒，不改排序、融合、通道权重；<code>analyze_text</code> 与已持久化的 Analyzer v1 投影完全不动，过滤只发生在查询侧。</li>
+</ul>
+<blockquote>
+<p>经验法则：查询侧的「停用词」不能只在 token 层判断。同一个 token 可能既来自分词器生成，也可能来自用户手打的字面标识符；分不清来源，过滤就会把证据一起删掉。</p>
+<p>经验法则二：收紧召回时先问「删掉它，原来靠它命中的合法查询怎么办」。<code>行为</code>、<code>方向</code>、<code>并发</code> 这三个词让「删掉所有含功能字的 bigram」从优化变成了回归。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/1969
+关联 issue：https://github.com/oceanbase/powercontext/issues/1912
+后续主实现：https://github.com/oceanbase/powercontext/pull/1979</p>]]></content:encoded>
+<category>PowerContext</category>
+<category>搜索</category>
+<category>中文分词</category>
+<category>工程实践</category>
+    </item>
+    <item>
+      <title>同一段正文送了三遍：压缩原子记忆抽取输入里的重复副本</title>
+      <link>https://jasondeng1997.github.io/posts/atomic-memory-repeated-body-compaction/</link>
+      <guid isPermaLink="true">https://jasondeng1997.github.io/posts/atomic-memory-repeated-body-compaction/</guid>
+      <pubDate>Tue, 15 Dec 2026 09:00:00 +0800</pubDate>
+      <description>原子记忆抽取的输入里，同一份 Source 正文会被 content、payload、额外 projections 各带一份，观测类 Source 最多出现 4 次，吃掉 24,000 token 上限的 40–60%。#2163 做的是只删「规范化后完全等于正文」的副本——review 用真实 SQLite 证明，按字段名删会顺手删掉独立事实。</description>
+      <content:encoded><![CDATA[<h2 id="_1">一、同一段正文，在输入里出现了二到四次</h2>
+<p><code>project_atomic_memory_evidence()</code> 为每个 Source 生成一份 <code>AtomicMemoryEvidence</code>，里面有两条各自独立的正文载体：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">content</span> <span class="o">=</span> <span class="n">_JSON</span><span class="o">.</span><span class="n">validate_python</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+<span class="n">source_metadata</span> <span class="o">=</span> <span class="n">_JSON</span><span class="o">.</span><span class="n">validate_python</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"json"</span><span class="p">,</span> <span class="n">by_alias</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</code></pre></div>
+
+<p><code>source_metadata</code> 是整份 Source 的 dump，正文自然又在里面出现一次：</p>
+<table>
+<thead>
+<tr>
+<th>表示形态</th>
+<th>正文重复位置</th>
+<th style="text-align: right;">副本数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>native</code>（HTTP <code>capture_source</code> 产出的 <code>ContentSource</code>）</td>
+<td><code>content</code> + <code>source_metadata.content</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>observation</code>（Python SDK transport 产出的 <code>SourceObservation</code>）</td>
+<td><code>content</code> + <code>source_metadata.payload.content</code> + <code>source_metadata.projections[].value.content</code></td>
+<td style="text-align: right;">3（带 <code>wire_content</code> 时 4）</td>
+</tr>
+</tbody>
+</table>
+<p>按 issue #2137 的测算，这相当于把 <code>atomic_memory_input_tokens_limit</code>（24,000）的 <strong>40–60%</strong> 花在模型已经收到过的字节上。#2139 先压掉了 wire 载体；#2163 接着处理其余 projections。最终改动很小：2 个文件、<code>+322/-16</code>，其中新增测试文件 11 条用例。</p>
+<h2 id="_2">二、规则：只删规范化后完全相等的副本</h2>
+<h1 id="2163">2163 的核心判据不是「字段名像正文」，而是「值经规范化后等于本次实际抽取的正文」：</h1>
+<ul>
+<li>额外 projection 里的 <code>content</code>，只有其规范文本等于实际抽取正文时才移除；其它字段保留，不同内容的 <code>content</code> 保留；</li>
+<li>已消费的 text-evidence projection 只有在它的值就等于所选 evidence 对象时才移除；</li>
+<li>无法规范化的值（抛 <code>TypeError</code> / <code>ValueError</code>）一律保留，宁可多占 token，也不冒险删证据；</li>
+<li>能识别 native adapter 返回纯字符串的读取路径；adapter 给出的正文不同时，两份都留。</li>
+</ul>
+<p>最终实现把比较收进一个函数：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_duplicates_body</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">JsonValue</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="n">JsonValue</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_canonical_source_text</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="n">body</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+</code></pre></div>
+
+<p>public API、数据库 schema、迁移和已持久化的 Source 格式<strong>都不变</strong>；唯一变化是抽取输入里的重复正文副本变少。</p>
+<h2 id="review">三、review 抓出的两个洞：按名字删，删掉了独立事实</h2>
+<p>这个 PR 描述写得很清楚，但第一版实现仍被两位 reviewer 用可复现的探针打回两次：</p>
+<ol>
+<li><strong>结构化 <code>wire_content</code> 一次都没被删。</strong> 第一版判据是 <code>dumped.get("wire_content") == body</code>，可是真实写入路径里 <code>wire_content</code> 是原始结构化 JSON，<code>content</code> 才是规范文本——dict 和 str 比较恒为 <code>False</code>。探针 <code>wire_content = {"text": &lt;body&gt;, "kind": "note"}</code> 显示正文仍出现 <strong>2</strong> 次，整份输入 738 bytes。改成把 <code>wire_content</code> 经 <code>_canonical_source_text</code> 归一化后再和正文比较，结构化承载也覆盖到了。</li>
+<li><strong>独立事实被连带删掉。</strong> 第一版按字段名删除每个 projection 的 <code>content</code> 和 <code>payload.content</code>，不管它们是不是和正文相等。hidb4ai 构造了一个合法注册的 Source：text projection 是 <code>Use canary deployment.</code>，原始 payload 的 content 是 <code>The deployment region must be eu-west-1.</code>，另一个 projection 的 content 是 <code>The deployment budget is 37 units.</code>。提交到 SQLite 并 flush 后，<strong>两条独立事实都从抽取输入里消失了，游标却推进到了 1</strong>。修法回到「相等才删」：三份文本各自保留一份，对应测试 <code>test_a_projection_content_that_differs_from_the_body_is_not_a_copy</code>。</li>
+</ol>
+<p>这两条指向同一个病：<strong>压缩的条件必须是「内容相等」，不能是「字段该叫这个名字」。</strong> 名字是结构信息，相等才是内容事实。</p>
+<h2 id="_3">四、证据</h2>
+<p>新增测试文件共 11 条用例，覆盖的场景本身就说明了需要守住的边界：</p>
+<table>
+<thead>
+<tr>
+<th>用例方向</th>
+<th>验证内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正文只出现一次</td>
+<td>native Source；带 wire 字节的重复；结构化 wire 正文编码；无 text projection 的 observation</td>
+</tr>
+<tr>
+<td>不重复的不删</td>
+<td>wire 字节承载了别的内容；adapter 读到的正文与存储正文不同；projection 的 content 与正文不同</td>
+</tr>
+<tr>
+<td>其它元数据保留</td>
+<td>native Source 的其它 provenance 字段；observation 的 metadata 与 payload 其余字段；额外 projection 保留键但去掉重复正文</td>
+</tr>
+</tbody>
+</table>
+<p>验证结果：聚焦测试 <strong>157 passed, 3 skipped</strong>；SQLite 提交与 flush 探针确认独立的事实与不同的 adapter 正文存活、结构化 wire 正文只出现一次。<code>ruff</code> lint/format 与类型检查同步通过。</p>
+<h2 id="_4">五、边界与经验</h2>
+<ul>
+<li><strong>只压精确重复，不压语义重复。</strong> 同一个意思换种说法写两遍，本 PR 不会动它；那是摘要或去重模型该做的事，不是序列化层该猜的事。</li>
+<li><strong>数据保存归数据层。</strong> 改动集中在构造抽取输入的那一个函数里，没有改持久化格式，因此不存在迁移与回滚问题。</li>
+<li><strong>同一插入点的方案是竞品，不是增量。</strong> #2139 与本 PR 修改的是同一个函数、同一段 <code>source_metadata=...</code> 表达式，只是边界集合不同；谁后合入谁要解冲突。合并顺序本身没有技术高低，边界定义清楚才是重点。</li>
+</ul>
+<blockquote>
+<p>经验法则：优化 prompt 体积前，先列出「同一事实有几条序列化路径」。重复往往不在模型侧，而在你自己把整份对象 dump 进字符串字段的那一行。</p>
+<p>经验法则二：任何「删副本」的规则都要有反向用例——一份看起来该删、实际承载独立内容的数据。没有这条测试，去重就是一个延迟发作的数据丢失 bug。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/2163
+关联 issue：https://github.com/oceanbase/powercontext/issues/2137
+前一步压缩：https://github.com/oceanbase/powercontext/pull/2139</p>]]></content:encoded>
+<category>PowerContext</category>
+<category>Token 优化</category>
+<category>LLM</category>
+<category>工程实践</category>
+    </item>
     <item>
       <title>「目录不在了」推不出「行可以删」：一个发布窗口里被打回两次的推断</title>
       <link>https://jasondeng1997.github.io/posts/directory-absence-is-not-proof/</link>
