@@ -85,9 +85,9 @@
       </a>
     </div>
     <div class="hero__stats">
-      <div><div class="stat__num">18</div><div class="stat__label">篇文章</div></div>
+      <div><div class="stat__num">19</div><div class="stat__label">篇文章</div></div>
       <div><div class="stat__num">39</div><div class="stat__label">个标签</div></div>
-      <div><div class="stat__num">32,084</div><div class="stat__label">字累计</div></div>
+      <div><div class="stat__num">33,403</div><div class="stat__label">字累计</div></div>
       <div><div class="stat__num">5</div><div class="stat__label">年跨度</div></div>
     </div>
   </div>
@@ -97,7 +97,7 @@
   <div class="wrap">
     <div class="section__head">
       <h2>最新文章</h2>
-      <a class="more" href="/archive/">全部 18 篇 →</a>
+      <a class="more" href="/archive/">全部 19 篇 →</a>
     </div>
     <div class="post-list">
 <a class="post-card" href="/posts/prepared-context-degradation-reason/">
@@ -109,6 +109,16 @@
   <h3>空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</h3>
 <p>prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。</p>  <div class="post-card__tags">
 <span class="tag">#PowerContext</span><span class="tag">#API 设计</span><span class="tag">#可观测性</span><span class="tag">#工程实践</span>  </div>
+</a>
+<a class="post-card" href="/posts/locomo-scope-registration-order/">
+  <div class="post-card__meta">
+    <span>2026-12-15</span>
+    <span class="dot"></span>
+    <span>4 分钟阅读</span>
+<span class="dot"></span><span>1319 字</span>  </div>
+  <h3>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</h3>
+<p>LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。</p>  <div class="post-card__tags">
+<span class="tag">#PowerContext</span><span class="tag">#评测</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
 </a>
 <a class="post-card" href="/posts/chinese-function-words-query-admission/">
   <div class="post-card__meta">
@@ -170,16 +180,6 @@
 <p>一个 141 文件、+12774 行的分布式 PR 被关掉，用户让我借鉴 Seata 重做。我先花时间证明照搬会变成死代码——fencing 与「至多一次提交」master 已经有了。真正缺的只有 undo log，因为代码索引的一次写入要落两个资源管理器，而 rename 加不进 COMMIT。</p>  <div class="post-card__tags">
 <span class="tag">#分布式事务</span><span class="tag">#Seata</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
 </a>
-<a class="post-card" href="/posts/superseded-judgment-and-the-close-that-should-not-happen/">
-  <div class="post-card__meta">
-    <span>2026-10-12</span>
-    <span class="dot"></span>
-    <span>5 分钟阅读</span>
-<span class="dot"></span><span>2006 字</span>  </div>
-  <h3>PR 放几天再回来：一次判对的「已被上游修掉」，和一个不该做的关闭</h3>
-<p>一个放了几天的 PR 回来时，reviewer 只留了一句 please update &amp; resolve conflicts。查完 master 我判定它已被上游实现——这个判断是对的，但我据此把 PR 关掉了，这个动作是错的。重开后才发现，判断里混了两个不同的检查，而 PR 里确实还剩一条上游没有的不变量。</p>  <div class="post-card__tags">
-<span class="tag">#开源</span><span class="tag">#Code Review</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
-</a>
 </div>
 
   </div>
@@ -192,19 +192,19 @@
       <a class="more" href="/tags/">全部标签 →</a>
     </div>
     <div class="tag-cloud">
-    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">12</span></a>
+    <a class="tag" href="/tags/engineering/">#工程实践<span class="count">13</span></a>
+    <a class="tag" href="/tags/复盘/">#复盘<span class="count">6</span></a>
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/复盘/">#复盘<span class="count">5</span></a>
+    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">4</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
-    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
     <a class="tag" href="/tags/distributed-transaction/">#分布式事务<span class="count">3</span></a>
     <a class="tag" href="/tags/database/">#数据库<span class="count">3</span></a>
+    <a class="tag" href="/tags/评测/">#评测<span class="count">3</span></a>
     <a class="tag" href="/tags/mysql/">#MySQL<span class="count">2</span></a>
     <a class="tag" href="/tags/分布式/">#分布式<span class="count">2</span></a>
     <a class="tag" href="/tags/microservices/">#微服务<span class="count">2</span></a>
-    <a class="tag" href="/tags/评测/">#评测<span class="count">2</span></a>
     <a class="tag" href="/tags/api/">#API 设计<span class="count">1</span></a>
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
@@ -259,7 +259,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 18 篇文章 · 构建于 2026-12-15 07:04</span>
+      <span>共 19 篇文章 · 构建于 2026-12-15 07:07</span>
     </div>
   </div>
 </footer>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>#工程实践 标签下的文章 — JasonDeng 的技术随笔</title>
-<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 12 篇。">
+<meta name="description" content="JasonDeng 的技术随笔 中标签为「工程实践」的全部文章，共 13 篇。">
 <meta name="author" content="JasonDeng">
 <meta name="keywords" content="JasonDeng,技术博客,后端,Go,Java,分布式,中间件,微服务,RocketMQ,Apache Dubbo,Dubbo Committer">
 <meta name="theme-color" content="#ffffff">
@@ -71,7 +71,7 @@
       <a href="/">首页</a><span>/</span><a href="/tags/">标签</a><span>/</span><span>#工程实践</span>
     </nav>
     <h1>#工程实践</h1>
-    <p>共 12 篇相关文章。</p>
+    <p>共 13 篇相关文章。</p>
   </div>
 </section>
 
@@ -87,6 +87,16 @@
   <h3>空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</h3>
 <p>prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: &#34;empty&#34; 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。</p>  <div class="post-card__tags">
 <span class="tag">#PowerContext</span><span class="tag">#API 设计</span><span class="tag">#可观测性</span><span class="tag">#工程实践</span>  </div>
+</a>
+<a class="post-card" href="/posts/locomo-scope-registration-order/">
+  <div class="post-card__meta">
+    <span>2026-12-15</span>
+    <span class="dot"></span>
+    <span>4 分钟阅读</span>
+<span class="dot"></span><span>1319 字</span>  </div>
+  <h3>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</h3>
+<p>LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。</p>  <div class="post-card__tags">
+<span class="tag">#PowerContext</span><span class="tag">#评测</span><span class="tag">#工程实践</span><span class="tag">#复盘</span>  </div>
 </a>
 <a class="post-card" href="/posts/chinese-function-words-query-admission/">
   <div class="post-card__meta">
@@ -210,18 +220,18 @@
       <a class="more" href="/tags/">全部标签 →</a>
     </div>
     <div class="tag-cloud">
+    <a class="tag" href="/tags/复盘/">#复盘<span class="count">6</span></a>
     <a class="tag" href="/tags/backend/">#后端<span class="count">5</span></a>
-    <a class="tag" href="/tags/复盘/">#复盘<span class="count">5</span></a>
+    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">4</span></a>
     <a class="tag" href="/tags/agent/">#Agent<span class="count">3</span></a>
     <a class="tag" href="/tags/go/">#Go<span class="count">3</span></a>
-    <a class="tag" href="/tags/powercontext/">#PowerContext<span class="count">3</span></a>
     <a class="tag" href="/tags/seata/">#Seata<span class="count">3</span></a>
     <a class="tag" href="/tags/distributed-transaction/">#分布式事务<span class="count">3</span></a>
     <a class="tag" href="/tags/database/">#数据库<span class="count">3</span></a>
+    <a class="tag" href="/tags/评测/">#评测<span class="count">3</span></a>
     <a class="tag" href="/tags/mysql/">#MySQL<span class="count">2</span></a>
     <a class="tag" href="/tags/分布式/">#分布式<span class="count">2</span></a>
     <a class="tag" href="/tags/microservices/">#微服务<span class="count">2</span></a>
-    <a class="tag" href="/tags/评测/">#评测<span class="count">2</span></a>
     <a class="tag" href="/tags/api/">#API 设计<span class="count">1</span></a>
     <a class="tag" href="/tags/ci/">#CI<span class="count">1</span></a>
     <a class="tag" href="/tags/code-review/">#Code Review<span class="count">1</span></a>
@@ -260,7 +270,7 @@
     </div>
     <div class="site-footer__bottom">
       <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
-      <span>共 18 篇文章 · 构建于 2026-12-15 07:04</span>
+      <span>共 19 篇文章 · 构建于 2026-12-15 07:07</span>
     </div>
   </div>
 </footer>

@@ -12,6 +12,18 @@
     "summary": "prepare_context 的语义召回通道超时或不可用时，会退回纯词法检索，但响应里的 status: \"empty\" 分不清「没有命中」和「语义通道根本没跑」。给响应加一个 reason 看起来只是加个字段，review 却指出：多一个 key 会让九个 Host 的严格校验器拒收整份上下文。"
   },
   {
+    "title": "Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过",
+    "url": "/posts/locomo-scope-registration-order/",
+    "date": "2026-12-15",
+    "tags": [
+      "PowerContext",
+      "评测",
+      "工程实践",
+      "复盘"
+    ],
+    "summary": "LoCoMo 评测 runner 把 `benchmark:locomo:<run_id>:<sample_id>` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。"
+  },
+  {
     "title": "多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线",
     "url": "/posts/chinese-function-words-query-admission/",
     "date": "2026-12-15",

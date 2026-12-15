@@ -26,6 +26,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/posts/locomo-scope-registration-order/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/posts/chinese-function-words-query-admission/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -116,12 +121,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/tags/复盘/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/tags/backend/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jasondeng1997.github.io/tags/复盘/</loc>
+    <loc>https://jasondeng1997.github.io/tags/powercontext/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -132,11 +142,6 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/go/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jasondeng1997.github.io/tags/powercontext/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -156,6 +161,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jasondeng1997.github.io/tags/评测/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://jasondeng1997.github.io/tags/mysql/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -167,11 +177,6 @@
   </url>
   <url>
     <loc>https://jasondeng1997.github.io/tags/microservices/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jasondeng1997.github.io/tags/评测/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

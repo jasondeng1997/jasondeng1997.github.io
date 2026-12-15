@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过 — JasonDeng 的技术随笔</title>
+<meta name="description" content="LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。">
+<meta name="author" content="JasonDeng">
+<meta name="keywords" content="PowerContext,评测,工程实践,复盘">
+<meta name="theme-color" content="#ffffff">
+<meta name="generator" content="custom-static-generator">
+<link rel="canonical" href="https://jasondeng1997.github.io/posts/locomo-scope-registration-order/">
+
+<link rel="icon" href="/assets/static/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="JasonDeng 的技术随笔" href="/feed.xml">
+<link rel="stylesheet" href="/assets/static/style.css">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JasonDeng 的技术随笔">
+<meta property="og:title" content="Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过">
+<meta property="og:description" content="LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。">
+<meta property="og:url" content="https://jasondeng1997.github.io/posts/locomo-scope-registration-order/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Scope \u662f\u62ff\u540d\u5b57\u81ea\u5df1\u63a8\u51fa\u6765\u7684\uff1a\u4e00\u4e2a\u8bc4\u6d4b\u5728\u65b0\u90e8\u7f72\u4e0a\u8fde\u7b2c\u4e00\u6b65\u90fd\u8dd1\u4e0d\u8fc7",
+  "description": "LoCoMo \u8bc4\u6d4b runner \u628a `benchmark:locomo:\u003crun_id\u003e:\u003csample_id\u003e` \u76f4\u63a5\u5f53 Scope id \u7528\uff0c\u5374\u4ece\u6765\u6ca1\u6ce8\u518c\u8fc7\uff0c\u65b0\u90e8\u7f72\u7b2c\u4e00\u6b21 capture \u5c31 ScopeNotFoundError\u3002\u66f4\u503c\u5f97\u8bb0\u7684\u662f review \u63ea\u51fa\u7684\u7b2c\u4e8c\u8bfe\uff1a\u4ee5\u4e3a\u628a\u6821\u9a8c\u63d0\u524d\u4e86\uff0c\u56de\u5f52\u6d4b\u8bd5\u5374\u88ab\u6e05\u7a7a InferenceConfig \u9a97\u4e86\u8fc7\u53bb\u2014\u2014\u771f\u6b63\u7684\u62a5\u9519\u6765\u81ea\u4e00\u4e2a\u63d0\u524d\u6253\u5f00\u7684\u6a21\u578b\u5ba2\u6237\u7aef\u3002",
+  "datePublished": "2026-12-15",
+  "dateModified": "2026-12-15",
+  "url": "https://jasondeng1997.github.io/posts/locomo-scope-registration-order/",
+  "author": { "@type": "Person", "name": "JasonDeng", "url": "https://github.com/jasondeng1997" },
+  "publisher": { "@type": "Organization", "name": "JasonDeng \u7684\u6280\u672f\u968f\u7b14" },
+  "keywords": "PowerContext,\u8bc4\u6d4b,\u5de5\u7a0b\u5b9e\u8df5,\u590d\u76d8",
+  "articleSection": "PowerContext"
+}
+</script>
+</head>
+<body>
+<a class="sr-only" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark">JD</span>
+      <span class="brand__text">
+        JasonDeng
+        <small>技术随笔</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/archive/">归档</a>
+        <a href="/tags/">标签</a>
+        <a href="/about/">关于</a>
+        <a href="/admin/">写文章</a>
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" type="button" data-open-search aria-label="搜索文章（快捷键 /）" title="搜索（/）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深浅色主题" title="切换主题"></button>
+      <button class="icon-btn nav-toggle" type="button" id="nav-toggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="progress" id="progress-bar"></div>
+
+<header class="article-head">
+  <div class="wrap">
+    <div class="article-head__inner">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>/</span>
+        <a href="/archive/">归档</a><span>/</span>
+        <span>2026-12-15</span>
+      </nav>
+      <h1>Scope 是拿名字自己推出来的：一个评测在新部署上连第一步都跑不过</h1>
+<p class="lead" style="color:var(--text-soft);font-size:16.5px;margin:0 0 18px">LoCoMo 评测 runner 把 `benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;` 直接当 Scope id 用，却从来没注册过，新部署第一次 capture 就 ScopeNotFoundError。更值得记的是 review 揪出的第二课：以为把校验提前了，回归测试却被清空 InferenceConfig 骗了过去——真正的报错来自一个提前打开的模型客户端。</p>      <div class="article-head__meta">
+        <span>2026-12-15</span>
+        <span class="dot"></span>
+        <span>4 分钟阅读</span>
+<span class="dot"></span><span>约 1319 字</span>      </div>
+      <div class="article-head__tags">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/评测/">#评测</a><a class="tag" href="/tags/engineering/">#工程实践</a><a class="tag" href="/tags/复盘/">#复盘</a>      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout-post">
+    <article class="prose" id="article-body">
+      <h2 id="capture">一、新部署上的第一次 capture 就挂了</h2>
+<p><code>python -m benchmark.locomo run</code> 在一个刚部署好的环境上跑，第一次 <code>capture</code> 就抛 <code>ScopeNotFoundError: scope was not found</code>。</p>
+<p>原因不复杂：runner 按 <code>benchmark:locomo:&lt;run_id&gt;:&lt;sample_id&gt;</code> 推导 Scope id，然后把它直接传给 <code>sources.for_scope()</code> 和 <code>memory.for_scope()</code>，但<strong>没有任何代码注册过这些 Scope</strong>。两个应用都会先解析 Scope，而自动创建路径会生成一个 <code>scp_...</code> id——推导出来的名字和注册表里的主键永远不会相交。</p>
+<p>项目里已经有参照：<code>benchmark/locomo_plus/runner.py</code> 注册完 Scope 后，会把返回的描述符 id 一路带进 ingestion 和 retrieval。第一版修法照着做：</p>
+<ul>
+<li><code>_registered_scopes()</code> 为每个对话的 Scope 注册一次，ingestion、evaluation、入口 Source map 全部使用返回的 id；</li>
+<li><code>scope_id()</code> 保持它作为稳定命名空间键的职责，同时用作 <code>idempotency_key</code>；</li>
+<li>于是同一数据库的后续评测（包括 README 已经写明的 <code>--skip-ingestion</code>）会解析到 ingestion 注册过的那个 Scope，而不是再生成一个。</li>
+</ul>
+<h2 id="rebase">二、rebase 时发现：上游已经以更完整的形态修了同一处</h2>
+<p>reviewer 只留了一句「please update &amp; resolve conflicts」。检查 <code>master</code> 后我发现这不是普通冲突，而是<strong>同一修复已经在上游实现</strong>：<code>2c987ea9</code>（#1855，重排评测套件命令）把套件搬到了 <code>evaluation/memory/locomo/</code>，并在那里实现了 Scope 注册和 fail-closed 解析，比这一版更完整。</p>
+<p>于是 <code>benchmark/locomo</code> 那套 hunk 全部消失，PR rebase 后重写成对 <code>evaluation/memory/locomo/runner.py</code> 的增量。旧 PR 里真正还没被上游覆盖的东西只剩一条：<strong>顺序保证</strong>。</p>
+<h2 id="benchmark">三、第二个坑：以为把校验提前了，其实只是挪了 benchmark 自己的初始化</h2>
+<p><code>open_builtin_runtime(config)</code> 在进入时就会组装生成与 embedding provider。也就是说，一个记录了缺失 Scope 的评测运行，会在 <code>_generation_pipelines()</code> 为 <code>settings.inference.generation_model</code> 调 <code>infer_model()</code> 时先失败，<strong>根本轮不到报出它解析不了的那个 Scope</strong>。</p>
+<p>更麻烦的是，第一轮重排只把 benchmark 自己的 answer/judge 初始化挪后了，而回归测试用了 <code>_use_offline_runtime()</code> 清空 <code>InferenceConfig</code>——它恰好绕开了那条「runtime 先开模型」的路径，于是测试绿了，但它是<strong>绿的假象</strong>。</p>
+<p>两位 reviewer 把假象拆穿了：</p>
+<ul>
+<li>Copilot 从组合代码追出 <code>open_builtin_runtime</code> 会调用 <code>_generation_pipelines()</code>，指出测试用空 <code>InferenceConfig</code> 掩盖了顺序。</li>
+<li>hidb4ai 用真实运行时配置在 head <code>300362b3</code> 上复现：构造一个 <code>ingestion.json</code> 指向缺失 Scope，再在 <code>pydantic_ai.models.infer_model</code> 注入初始化错误。评测果然带着 <code>openai:answer-model</code> 先撞上 provider 初始化失败，没走到 <code>ScopeNotFoundError</code>，也没写出 <code>observations.jsonl</code>。</li>
+</ul>
+<p>最终修法不再依赖「runtime 里某个阶段足够早」：把检查整体提到 runtime 外面。<code>_require_registered_scopes(config, scope_ids)</code> 在 <code>evaluate_dataset</code> 和 <code>ingest_dataset</code> 调 <code>open_builtin_runtime(config)</code> <strong>之前</strong>执行，并且打开的是 <code>open_builtin_contexts(config)</code>——一个只构造 context、不创建任何模型客户端的入口；通过 <code>contexts.scopes.get()</code> 逐个校验运行记录过的 Scope。</p>
+<ul>
+<li>首次运行没有记录任何 Scope，不打开任何东西；</li>
+<li>数据库回答不了这次运行 → <code>ScopeNotFoundError</code>；</li>
+<li>目录里没有 <code>ingestion.json</code> → 在打开数据库之前就先抛 <code>ValueError</code>。</li>
+</ul>
+<p>前置条件真正做到了 fail-closed：<strong>在进程里还没有任何 provider 之前，先把 Scope 问清楚。</strong></p>
+<h2 id="_1">四、证据：让回归在错误的那一帧红</h2>
+<p>改动只有 3 个文件、<code>+174/-8</code>，但测试设计比代码更值得看：</p>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>断言方式</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/evaluation/test_locomo_benchmark.py</code></td>
+<td>保留真实 inference 配置，只 stub provider 边界；一旦到达 <code>infer_model</code> / <code>infer_embedding_model</code> 就让测试失败</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>同上</td>
+<td>数据库缺这次运行的 Scope → <code>ScopeNotFoundError</code>；目录缺 <code>ingestion.json</code> → <code>ValueError</code>；两种都不写 <code>observations.jsonl</code></td>
+<td>通过</td>
+</tr>
+<tr>
+<td><code>tests/e2e/test_locomo_scope_resume.py</code></td>
+<td>记录 runtime 与 runner 打开过的每个模型；发生 <code>ScopeNotFoundError</code> 后列表必须为空，覆盖评测与恢复 ingestion 两条路径</td>
+<td>通过</td>
+</tr>
+</tbody>
+</table>
+<p>红测试也验得具体：把评审时指出的旧顺序放回去，新回归会在 stub 边界上以 <code>open_builtin_runtime -&gt; _generation_pipelines -&gt; infer_model('openai:answer-model')</code> 失败，而不是 <code>ScopeNotFoundError</code>——正好是两位 reviewer 指出的顺序错误。</p>
+<p><code>ruff format --check</code>、<code>ruff check</code>、<code>ty check</code> 通过；该 benchmark 的 unit 与 e2e 套件通过。<code>tests/test_locomo_plus_runner.py</code> 有两个宿主环境相关失败（<code>[cancel]</code> 关闭场景的 5 秒 asyncio deadline、<code>[False]</code> memory-source 案例基础设施阶段的 <code>PermissionError</code>），在评审时的 head 上同样复现，与本改动无关。</p>
+<h2 id="_2">五、边界与经验</h2>
+<ul>
+<li><strong>推导出来的 id 只是键，不是实体。</strong> 用名字派生标识符可以保持幂等，但必须先注册拿到权威 id，再把它带给下游；否则「名字」与「注册表」只是各说各话。</li>
+<li><strong>顺序保证要在最近的入口验证。</strong> 在 runtime 内部补校验，会被 runtime 更早的模型初始化抢先失败；把前置条件提到一个不构造任何客户端的 context-only 入口，才是可证明的 fail-closed。</li>
+<li><strong>回归测试最怕自己清掉了要测的路径。</strong> 这个 PR 的第一版不是错在代码没改，而是错在用空 <code>InferenceConfig</code> 让测试走不到生产路径。修法是保留真实配置、只 stub 边界，同时记录「本该一次都不调用的模型是否被调用过」——断言副作用集合为空，比只断言异常类型可靠。</li>
+</ul>
+<blockquote>
+<p>经验法则：校验一个「不存在」的对象时，务必确认错误抛出前没有更早的依赖初始化替它报错。你以为在处理 A 缺损失败，日志里看到的可能是 B 初始化失败。</p>
+<p>经验法则二：测试替身不能替掉被验证的顺序本身。再严的异常断言，也识别不了被一个空配置绕开的路径。</p>
+</blockquote>
+<p>PR：https://github.com/oceanbase/powercontext/pull/1894
+上游同源修复：https://github.com/oceanbase/powercontext/pull/1855</p>
+    </article>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc__title">本页目录</div>
+      <ul><li><a href="#capture">一、新部署上的第一次 capture 就挂了</a></li><li><a href="#rebase">二、rebase 时发现：上游已经以更完整的形态修了同一处</a></li><li><a href="#benchmark">三、第二个坑：以为把校验提前了，其实只是挪了 benchmark 自己的初始化</a></li><li><a href="#_1">四、证据：让回归在错误的那一帧红</a></li><li><a href="#_2">五、边界与经验</a></li></ul>
+      <div class="toc__title" style="margin-top:22px">快捷键</div>
+      <div style="font-size:12.5px;color:var(--text-mute);line-height:1.9">
+        <code>/</code> 搜索文章<br>
+        <code>Esc</code> 关闭搜索
+      </div>
+    </aside>
+  </div>
+
+  <footer class="article-foot">
+    <div class="article-foot__label">标签</div>
+    <div class="tag-cloud" style="margin-bottom:8px">
+<a class="tag" href="/tags/powercontext/">#PowerContext</a><a class="tag" href="/tags/评测/">#评测</a><a class="tag" href="/tags/engineering/">#工程实践</a><a class="tag" href="/tags/复盘/">#复盘</a>    </div>
+
+    <div class="post-nav">
+      <a href="/posts/prepared-context-degradation-reason/">
+        <span class="dir">← 上一篇 · 2026-12-15</span>
+        <span class="ttl">空结果不说为什么：给上下文准备加一个「按需开启」的降级理由</span>
+      </a>
+      <a href="/posts/chinese-function-words-query-admission/" style="text-align:right">
+        <span class="dir">下一篇 · 2026-12-15 →</span>
+        <span class="ttl">多打一个「的」反而通过了：中文虚词怎样改写检索自己的及格线</span>
+      </a>
+    </div>
+
+    <div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-top>↑ 回到顶部</button>
+      <a class="btn" href="/archive/">全部文章</a>
+      <a class="btn" href="https://github.com/jasondeng1997/issues" target="_blank" rel="noopener">反馈问题</a>
+    </div>
+  </footer>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div>
+        <h4>JasonDeng 的技术随笔</h4>
+        <p>JasonDeng 的个人技术博客。记录后端工程实践、分布式系统、中间件源码阅读与日常踩坑复盘。</p>
+      </div>
+      <div>
+        <h4>导航</h4>
+        <div class="site-footer__links">
+<a href="/">首页</a><a href="/archive/">归档</a><a href="/tags/">标签</a><a href="/about/">关于</a><a href="/admin/">写文章</a>          <a href="/feed.xml">RSS 订阅</a>
+        </div>
+      </div>
+      <div>
+        <h4>找到我</h4>
+        <div class="site-footer__links">
+          <a href="https://github.com/jasondeng1997" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://juejin.cn/user/3711599231642845" target="_blank" rel="noopener">掘金</a>
+          <a href="mailto:15301580353@163.com">15301580353@163.com</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 JasonDeng · 本站使用 Markdown 写作 + 自研静态生成器构建，托管于 GitHub Pages。</span>
+      <span>共 19 篇文章 · 构建于 2026-12-15 07:07</span>
+    </div>
+  </div>
+</footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-label="站内搜索">
+  <input class="search-dialog__input" id="search-input" type="search" placeholder="搜索文章标题、标签、正文…" autocomplete="off" spellcheck="false">
+  <div class="search-dialog__results" id="search-results"></div>
+</dialog>
+
+<script src="/assets/static/main.js" defer></script>
+</body>
+</html>
